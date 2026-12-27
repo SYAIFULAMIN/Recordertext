@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import androidx.test.filters.SdkSuppress
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.data.local.AppDatabase
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /** Menjalankan aplikasi sungguhan lewat layanan aksesibilitas, seperti pengguna mengetuk layar. */
+@SdkSuppress(minSdkVersion = 34)
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -58,6 +60,7 @@ class AppFlowTest {
   private fun waitNode(what: String, timeout: Long = 20_000, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
     val end = System.currentTimeMillis() + timeout
     while (System.currentTimeMillis() < end) {
+      automation.clearCache() // layar berubah terus saat suara diputar
       find(automation.rootInActiveWindow, test)?.let { return it }
       Thread.sleep(100)
     }
