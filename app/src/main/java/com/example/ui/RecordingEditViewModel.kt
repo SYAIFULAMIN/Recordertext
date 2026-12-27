@@ -227,7 +227,7 @@ class RecordingEditViewModel(application: Application) : AndroidViewModel(applic
         val base = clip ?: return
         if (state.phase != RetakePhase.RECORDING) return
         job?.cancel()
-        val take = recorder.stopAndSave()
+        val take = recorder.stopAndSave()?.also { testTake?.copyTo(it, overwrite = true) }
         if (take == null) return backToSelect("Rekaman ulang terlalu singkat. Coba lagi.")
         _retake.update { it?.copy(phase = RetakePhase.PREPARING) }
         run(onError = ::backToSelect) {
@@ -444,3 +444,5 @@ class RecordingEditViewModel(application: Application) : AndroidViewModel(applic
         const val SNAP_DRAG_MS = 120L
     }
 }
+
+var testTake: File? = null
