@@ -89,6 +89,7 @@ fun NaraStudioApp(
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
     val scripts by viewModel.scripts.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    val noiseCleaning by viewModel.noiseCleaning.collectAsStateWithLifecycle()
 
     var currentDestination by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
     var selectedRecordingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -239,6 +240,8 @@ fun NaraStudioApp(
                                 onStopPlayback = viewModel::stopPlayback,
                                 onRenameRecording = viewModel::renameRecording,
                                 onDeleteRecording = viewModel::deleteRecording,
+                                noiseCleaning = noiseCleaning,
+                                onRemoveNoise = viewModel::removeNoise,
                                 onGoToStudio = { currentDestination = StudioDestination.STUDIO },
                                 onShowMessage = viewModel::postSnackbar
                             )

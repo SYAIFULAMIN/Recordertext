@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -48,7 +49,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,11 +78,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.example.R
+import com.example.audio.NoiseReductionLevel
 import com.example.audio.PlaybackState
 import com.example.data.local.RecordingEntity
 import com.example.data.model.ScriptTimingEngine
 import com.example.data.model.SyncMode
 import com.example.data.model.TimedSegment
+import com.example.ui.NoiseCleaningState
 import com.example.ui.components.InteractivePlaybackWaveform
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import java.io.File
@@ -101,6 +106,8 @@ fun RecordingsScreen(
     onStopPlayback: () -> Unit,
     onRenameRecording: (Long, String) -> Unit,
     onDeleteRecording: (RecordingEntity) -> Unit,
+    noiseCleaning: NoiseCleaningState?,
+    onRemoveNoise: (RecordingEntity, NoiseReductionLevel) -> Unit,
     onGoToStudio: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -111,6 +118,7 @@ fun RecordingsScreen(
 
     var recordingPendingDelete by remember { mutableStateOf<RecordingEntity?>(null) }
     var recordingPendingRename by remember { mutableStateOf<RecordingEntity?>(null) }
+    var recordingPendingNoise by remember { mutableStateOf<RecordingEntity?>(null) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -156,6 +164,8 @@ fun RecordingsScreen(
                             onSetPlaybackSpeed = onSetPlaybackSpeed,
                             onRenameClick = { recordingPendingRename = selectedRecording },
                             onDeleteClick = { recordingPendingDelete = selectedRecording },
+                            noiseCleaning = noiseCleaning,
+                            onRemoveNoiseClick = { recordingPendingNoise = selectedRecording },
                             onShowMessage = onShowMessage
                         )
                     } else {
@@ -194,6 +204,8 @@ fun RecordingsScreen(
                     onSetPlaybackSpeed = onSetPlaybackSpeed,
                     onRenameClick = { recordingPendingRename = selectedRecording },
                     onDeleteClick = { recordingPendingDelete = selectedRecording },
+                    noiseCleaning = noiseCleaning,
+                    onRemoveNoiseClick = { recordingPendingNoise = selectedRecording },
                     onShowMessage = onShowMessage
                 )
             } else {
@@ -224,6 +236,16 @@ fun RecordingsScreen(
             onConfirm = { newTitle ->
                 onRenameRecording(target.id, newTitle)
                 recordingPendingRename = null
+            }
+        )
+    }
+
+    recordingPendingNoise?.let { target ->
+        RemoveNoiseDialog(
+            onDismiss = { recordingPendingNoise = null },
+            onConfirm = { level ->
+                onRemoveNoise(target, level)
+                recordingPendingNoise = null
             }
         )
     }
@@ -521,6 +543,8 @@ private fun SyncedPlayerPane(
     onSetPlaybackSpeed: (Float) -> Unit,
     onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    noiseCleaning: NoiseCleaningState?,
+    onRemoveNoiseClick: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -663,6 +687,45 @@ private fun SyncedPlayerPane(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(14.dp)
                 )
+            }
+        }
+
+        // Hilangkan noise: tombol, atau progres bila sedang diproses
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (noiseCleaning != null) {
+                Text(
+                    text = if (noiseCleaning.recordingId == recording.id) {
+                        "Menghilangkan noise… ${(noiseCleaning.progress * 100).toInt()}%"
+                    } else {
+                        "Sedang membersihkan rekaman lain… ${(noiseCleaning.progress * 100).toInt()}%"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LinearProgressIndicator(
+                    progress = { noiseCleaning.progress },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                OutlinedButton(
+                    onClick = onRemoveNoiseClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("player_remove_noise_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Hilangkan Noise")
+                }
             }
         }
 
@@ -872,6 +935,59 @@ private fun PlaybackSegmentRow(
             )
         }
     }
+}
+
+@Composable
+private fun RemoveNoiseDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (NoiseReductionLevel) -> Unit
+) {
+    var level by remember { mutableStateOf(NoiseReductionLevel.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hilangkan Noise") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Hasilnya disimpan sebagai rekaman baru. Rekaman asli tetap ada.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                NoiseReductionLevel.entries.forEach { option ->
+                    val selected = option == level
+                    Surface(
+                        onClick = { level = option },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("noise_level_${option.name}")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = option.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(level) }) { Text("Mulai") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
 }
 
 @Composable
