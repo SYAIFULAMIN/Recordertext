@@ -1,0 +1,6 @@
+{
+  "name": "NaraStudio",
+  "description": "Aplikasi rekaman audio dengan teleprompter teks narator tersinkronisasi waktu untuk pembacaan naskah yang presisi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

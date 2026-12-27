@@ -1,0 +1,58 @@
+# Nama yang tampil di tab Actions
+name: Build APK
+
+# Kapan dijalankan: setiap ada kode baru di main, atau ditekan manual ("Run workflow")
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Workflow hanya boleh MEMBACA isi repo
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Komputer Linux pinjaman dari GitHub (sudah berisi Android SDK)
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Ambil kode dari repo
+      - uses: actions/checkout@v6
+
+      # 2. Pasang Java 21, dipakai untuk menjalankan build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # 3. Siapkan Gradle (alat build) dan simpan unduhan agar build berikutnya lebih cepat
+      - uses: gradle/actions/setup-gradle@v5
+
+      # 4. Siapkan kunci tanda tangan APK.
+      #    Kalau secret DEBUG_KEYSTORE_BASE64 ada, pakai itu (kunci selalu sama).
+      #    Kalau tidak ada, buat kunci sementara (beda setiap build).
+      - name: Siapkan keystore
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > debug.keystore
+          else
+            echo "::warning::Secret DEBUG_KEYSTORE_BASE64 belum ada, memakai kunci sementara"
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      # 5. Build APK versi debug
+      - name: Build
+        run: bash gradlew :app:assembleDebug --stacktrace
+
+      # 6. Beri nama file yang jelas
+      - run: cp app/build/outputs/apk/debug/app-debug.apk NaraStudio.apk
+
+      # 7. Sediakan untuk diunduh. archive: false = langsung .apk, tidak dibungkus ZIP
+      - uses: actions/upload-artifact@v7
+        with:
+          path: NaraStudio.apk
+          archive: false

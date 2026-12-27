@@ -1,0 +1,78 @@
+package com.example.data.repository
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.ScriptTimingEngine
+import com.example.data.model.SyncMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.studioDataStore: DataStore<Preferences> by preferencesDataStore(name = "nara_studio_prefs")
+
+data class TeleprompterSettings(
+    val wpm: Int = ScriptTimingEngine.DEFAULT_WPM,
+    val fontSizeSp: Int = 24,
+    val countdownEnabled: Boolean = true,
+    val syncMode: SyncMode = SyncMode.AUTO,
+    val focusDimmingEnabled: Boolean = true,
+    val activeScriptTitle: String = "",
+    val activeScriptText: String = ""
+)
+
+class StudioPreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val WPM = intPreferencesKey("wpm")
+        val FONT_SIZE_SP = intPreferencesKey("font_size_sp")
+        val COUNTDOWN_ENABLED = booleanPreferencesKey("countdown_enabled")
+        val SYNC_MODE = stringPreferencesKey("sync_mode")
+        val FOCUS_DIMMING = booleanPreferencesKey("focus_dimming")
+        val ACTIVE_SCRIPT_TITLE = stringPreferencesKey("active_script_title")
+        val ACTIVE_SCRIPT_TEXT = stringPreferencesKey("active_script_text")
+    }
+
+    val settings: Flow<TeleprompterSettings> = context.studioDataStore.data.map { prefs ->
+        TeleprompterSettings(
+            wpm = prefs[Keys.WPM] ?: ScriptTimingEngine.DEFAULT_WPM,
+            fontSizeSp = prefs[Keys.FONT_SIZE_SP] ?: 24,
+            countdownEnabled = prefs[Keys.COUNTDOWN_ENABLED] ?: true,
+            syncMode = SyncMode.fromKey(prefs[Keys.SYNC_MODE]),
+            focusDimmingEnabled = prefs[Keys.FOCUS_DIMMING] ?: true,
+            activeScriptTitle = prefs[Keys.ACTIVE_SCRIPT_TITLE] ?: "",
+            activeScriptText = prefs[Keys.ACTIVE_SCRIPT_TEXT] ?: ""
+        )
+    }
+
+    suspend fun updateWpm(wpm: Int) {
+        context.studioDataStore.edit { it[Keys.WPM] = wpm.coerceIn(ScriptTimingEngine.MIN_WPM, ScriptTimingEngine.MAX_WPM) }
+    }
+
+    suspend fun updateFontSize(sizeSp: Int) {
+        context.studioDataStore.edit { it[Keys.FONT_SIZE_SP] = sizeSp.coerceIn(18, 36) }
+    }
+
+    suspend fun updateCountdownEnabled(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.COUNTDOWN_ENABLED] = enabled }
+    }
+
+    suspend fun updateSyncMode(mode: SyncMode) {
+        context.studioDataStore.edit { it[Keys.SYNC_MODE] = mode.storageKey }
+    }
+
+    suspend fun updateFocusDimming(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.FOCUS_DIMMING] = enabled }
+    }
+
+    suspend fun updateActiveScript(title: String, text: String) {
+        context.studioDataStore.edit {
+            it[Keys.ACTIVE_SCRIPT_TITLE] = title
+            it[Keys.ACTIVE_SCRIPT_TEXT] = text
+        }
+    }
+}

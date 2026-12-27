@@ -1,0 +1,265 @@
+package com.example
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.RecordingPhase
+import com.example.ui.StudioViewModel
+import com.example.ui.screens.RecordingsScreen
+import com.example.ui.screens.ScriptsScreen
+import com.example.ui.screens.StudioScreen
+import com.example.ui.theme.NaraStudioTheme
+
+private enum class StudioDestination(
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+) {
+    STUDIO(R.string.nav_studio, Icons.Rounded.Mic, Icons.Outlined.Mic, "nav_tab_studio"),
+    RECORDINGS(R.string.nav_recordings, Icons.Rounded.GraphicEq, Icons.Outlined.GraphicEq, "nav_tab_recordings"),
+    SCRIPTS(R.string.nav_scripts, Icons.Rounded.Description, Icons.Outlined.Description, "nav_tab_scripts")
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
+        setContent {
+            NaraStudioTheme {
+                NaraStudioApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun NaraStudioApp(
+    viewModel: StudioViewModel = viewModel()
+) {
+    val studioState by viewModel.studioState.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+    val scripts by viewModel.scripts.collectAsStateWithLifecycle()
+    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+
+    var currentDestination by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
+    var selectedRecordingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(studioState.snackbarMessage, studioState.lastSavedRecordingId) {
+        val message = studioState.snackbarMessage ?: return@LaunchedEffect
+        val savedId = studioState.lastSavedRecordingId
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = if (savedId != null) "Putar" else null,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed && savedId != null) {
+            val rec = recordings.firstOrNull { it.id == savedId }
+            currentDestination = StudioDestination.RECORDINGS
+            selectedRecordingId = savedId
+            if (rec != null) {
+                viewModel.openRecordingPlayback(rec, autoPlay = true)
+            }
+        }
+        viewModel.clearSnackbar()
+        if (savedId != null) {
+            viewModel.clearLastSavedRecordingId()
+        }
+    }
+
+    // Return to Studio tab when pressing Back on other top-level tabs
+    BackHandler(enabled = currentDestination != StudioDestination.STUDIO && selectedRecordingId == null) {
+        viewModel.stopPlayback()
+        currentDestination = StudioDestination.STUDIO
+    }
+
+    val isRecordingActive = studioState.recordingPhase != RecordingPhase.IDLE
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavRail = maxWidth >= 680.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            bottomBar = {
+                if (!useNavRail && !isRecordingActive) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        StudioDestination.entries.forEach { dest ->
+                            val selected = currentDestination == dest
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (dest != StudioDestination.RECORDINGS) {
+                                        viewModel.stopPlayback()
+                                        selectedRecordingId = null
+                                    }
+                                    currentDestination = dest
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                modifier = Modifier.testTag(dest.testTag)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useNavRail && !isRecordingActive) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        StudioDestination.entries.forEach { dest ->
+                            val selected = currentDestination == dest
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    if (dest != StudioDestination.RECORDINGS) {
+                                        viewModel.stopPlayback()
+                                        selectedRecordingId = null
+                                    }
+                                    currentDestination = dest
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                modifier = Modifier.testTag(dest.testTag)
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (currentDestination) {
+                        StudioDestination.STUDIO -> {
+                            StudioScreen(
+                                studioState = studioState,
+                                settings = settings,
+                                onUpdateScript = viewModel::updateActiveScript,
+                                onSaveScriptToLibrary = { title, body ->
+                                    viewModel.updateActiveScript(title ?: "", body)
+                                    viewModel.saveCurrentScriptToLibrary(title)
+                                },
+                                onLoadSampleScript = viewModel::loadSampleScript,
+                                onUpdateWpm = viewModel::updateWpm,
+                                onUpdateTargetDuration = viewModel::setTargetDurationSec,
+                                onUpdateFontSize = viewModel::updateFontSize,
+                                onUpdateSyncMode = viewModel::updateSyncMode,
+                                onUpdateCountdown = viewModel::updateCountdownEnabled,
+                                onUpdateFocusDimming = viewModel::updateFocusDimming,
+                                onStartRecording = viewModel::onStartRecordingClicked,
+                                onPauseRecording = viewModel::pauseRecording,
+                                onResumeRecording = viewModel::resumeRecording,
+                                onStopAndSaveRecording = { viewModel.stopAndSaveRecording() },
+                                onCancelRecording = viewModel::cancelCountdownOrRecording,
+                                onAdvanceNextSegment = viewModel::advanceToNextSegment,
+                                onJumpToSegment = viewModel::jumpToSegmentDuringRecording,
+                                onShowMessage = viewModel::postSnackbar
+                            )
+                        }
+
+                        StudioDestination.RECORDINGS -> {
+                            RecordingsScreen(
+                                recordings = recordings,
+                                selectedRecordingId = selectedRecordingId,
+                                playbackState = playbackState,
+                                onSelectRecording = { selectedRecordingId = it?.id },
+                                onOpenPlayback = viewModel::openRecordingPlayback,
+                                onTogglePlayback = viewModel::togglePlayback,
+                                onSeekPlayback = viewModel::seekPlayback,
+                                onSkipPlayback = viewModel::skipPlayback,
+                                onSetPlaybackSpeed = viewModel::setPlaybackSpeed,
+                                onStopPlayback = viewModel::stopPlayback,
+                                onRenameRecording = viewModel::renameRecording,
+                                onDeleteRecording = viewModel::deleteRecording,
+                                onGoToStudio = { currentDestination = StudioDestination.STUDIO },
+                                onShowMessage = viewModel::postSnackbar
+                            )
+                        }
+
+                        StudioDestination.SCRIPTS -> {
+                            ScriptsScreen(
+                                scripts = scripts,
+                                defaultWpm = settings.wpm,
+                                onSaveScript = viewModel::upsertScriptInLibrary,
+                                onDeleteScript = viewModel::deleteScript,
+                                onUseInStudio = { script ->
+                                    viewModel.loadScriptIntoStudio(script)
+                                    currentDestination = StudioDestination.STUDIO
+                                },
+                                onShowMessage = viewModel::postSnackbar
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

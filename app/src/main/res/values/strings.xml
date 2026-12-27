@@ -1,0 +1,93 @@
+<resources>
+    <string name="app_name">NaraStudio</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_recordings">Rekaman</string>
+    <string name="nav_scripts">Naskah</string>
+
+    <!-- Studio Screen -->
+    <string name="studio_title">NaraStudio</string>
+    <string name="studio_subtitle_ready">Siap Merekam</string>
+    <string name="studio_subtitle_recording">Sedang Merekam</string>
+    <string name="studio_subtitle_paused">Rekaman Dijeda</string>
+    <string name="studio_subtitle_countdown">Bersiap…</string>
+
+    <string name="action_paste_text">Tempel Teks</string>
+    <string name="action_edit_script">Edit Naskah</string>
+    <string name="action_save_script">Simpan Naskah</string>
+    <string name="action_try_sample">Coba Contoh</string>
+    <string name="action_clear">Hapus</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_done">Selesai</string>
+    <string name="action_use_in_studio">Buka di Studio</string>
+
+    <!-- Sync Modes -->
+    <string name="sync_mode_auto">Sinkron Otomatis</string>
+    <string name="sync_mode_tap">Ketuk Lanjut</string>
+    <string name="sync_mode_auto_desc">Teks berjalan otomatis mengikuti kecepatan KPM &amp; timer rekaman</string>
+    <string name="sync_mode_tap_desc">Ketuk layar atau tombol Lanjut untuk menandai waktu tiap kalimat secara presisi</string>
+    <string name="tap_next_cue">Kalimat Berikutnya</string>
+    <string name="tap_hint_recording">Ketuk kalimat berikutnya atau tombol di bawah untuk menandai sinkronisasi</string>
+
+    <!-- Controls -->
+    <string name="label_speed_wpm">Kecepatan Baca</string>
+    <string name="label_font_size">Ukuran Teks</string>
+    <string name="label_target_duration">Target Durasi</string>
+    <string name="label_countdown">Hitung Mundur 3-2-1</string>
+    <string name="label_mirror_mode">Mode Fokus Baris</string>
+    <string name="preset_slow">Santai</string>
+    <string name="preset_normal">Normal</string>
+    <string name="preset_fast">Cepat</string>
+
+    <!-- Empty Studio -->
+    <string name="empty_studio_title">Tempel Naskah Narator Anda</string>
+    <string name="empty_studio_desc">Tempel teks dari clipboard atau tulis naskah baru. NaraStudio akan memecah kalimat dan mengatur tempo agar bacaan Anda pas dengan durasi rekaman.</string>
+
+    <!-- Permission -->
+    <string name="permission_mic_title">Izin Mikrofon Diperlukan</string>
+    <string name="permission_mic_desc">NaraStudio membutuhkan akses mikrofon untuk merekam suara narasi Anda secara lokal di perangkat.</string>
+    <string name="permission_mic_grant">Izinkan Mikrofon</string>
+
+    <!-- Recordings Screen -->
+    <string name="recordings_title">Hasil Rekaman</string>
+    <string name="recordings_empty_title">Belum Ada Rekaman</string>
+    <string name="recordings_empty_desc">Mulai rekam suara narasi Anda di tab Studio. Semua hasil rekaman dan tanda waktu naskahnya akan tersimpan rapi di sini.</string>
+    <string name="action_share_audio">Bagikan Audio</string>
+    <string name="action_copy_timed_script">Salin Transkrip Waktu</string>
+    <string name="action_delete">Hapus</string>
+    <string name="copied_timed_script">Transkrip bertanda waktu disalin ke clipboard</string>
+    <string name="recording_saved">Rekaman berhasil disimpan</string>
+    <string name="script_saved">Naskah disimpan ke pustaka</string>
+    <string name="clipboard_empty">Clipboard kosong — salin teks terlebih dahulu</string>
+    <string name="pasted_from_clipboard">Teks berhasil ditempel dari clipboard</string>
+
+    <!-- Player Screen -->
+    <string name="player_title">Pemutar Sinkron</string>
+    <string name="player_tap_line_hint">Ketuk kalimat mana saja untuk melompat ke momen audio tersebut</string>
+    <string name="player_no_script">Rekaman ini tidak memiliki teks narator terlampir.</string>
+
+    <!-- Scripts Screen -->
+    <string name="scripts_title">Pustaka Naskah</string>
+    <string name="scripts_empty_title">Pustaka Naskah Kosong</string>
+    <string name="scripts_empty_desc">Simpan naskah narasi yang sering Anda pakai agar bisa langsung dibuka kembali di Studio kapan saja.</string>
+    <string name="action_new_script">Naskah Baru</string>
+    <string name="hint_script_title">Judul naskah (opsional)</string>
+    <string name="hint_script_body">Tempel atau ketik teks narasi di sini…\n\nTip: Pisahkan paragraf atau kalimat dengan baris baru untuk penandaan waktu yang lebih rapi.</string>
+    <string name="hint_recording_title">Judul rekaman</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_record">Mulai merekam</string>
+    <string name="cd_stop">Hentikan dan simpan rekaman</string>
+    <string name="cd_pause">Jeda rekaman</string>
+    <string name="cd_resume">Lanjutkan rekaman</string>
+    <string name="cd_discard">Batalkan rekaman</string>
+    <string name="cd_settings">Pengaturan teleprompter</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_play">Putar rekaman</string>
+    <string name="cd_pause_playback">Jeda pemutaran</string>
+    <string name="cd_rewind">Mundur 5 detik</string>
+    <string name="cd_forward">Maju 5 detik</string>
+    <string name="cd_studio_banner">Ilustrasi mikrofon studio rekaman</string>
+</resources>
