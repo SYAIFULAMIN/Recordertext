@@ -78,6 +78,8 @@ data class EqualizerState(
     val isReady: Boolean = false,
     /** 0..1 saat menyimpan, null bila tidak sedang menyimpan. */
     val saveProgress: Float? = null,
+    /** Panel ditutup pengguna saat menyimpan. Prosesnya tetap jalan di belakang. */
+    val isHidden: Boolean = false,
     val error: String? = null
 )
 
@@ -332,7 +334,7 @@ class RecordingEditViewModel(application: Application) : AndroidViewModel(applic
     // --- Equalizer ---
 
     fun openEqualizer(recording: RecordingEntity, positionMs: Long) {
-        if (_equalizer.value != null) return
+        if (_equalizer.value != null) return _equalizer.update { it?.copy(isHidden = false) }
         job?.cancel()
         job = viewModelScope.launch {
             val default = preferences.defaultEq.first()
@@ -389,7 +391,7 @@ class RecordingEditViewModel(application: Application) : AndroidViewModel(applic
         val position = player.positionMs.value ?: 0L
         player.stop()
         _equalizer.update { it?.copy(saveProgress = 0f, error = null) }
-        run(onError = { message -> _equalizer.update { it?.copy(saveProgress = null, error = message) } }) {
+        run(onError = { message -> _equalizer.update { it?.copy(saveProgress = null, error = message, isHidden = false) } }) {
             if (state.useForNew) {
                 preferences.updateDefaultEq(state.settings.takeUnless { it.isFlat })
             } else if (state.wasUsedForNew) {
@@ -405,7 +407,7 @@ class RecordingEditViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun closeEqualizer() {
-        if (_equalizer.value?.saveProgress != null) return
+        if (_equalizer.value?.saveProgress != null) return _equalizer.update { it?.copy(isHidden = true) }
         job?.cancel()
         finishEqualizer()
     }

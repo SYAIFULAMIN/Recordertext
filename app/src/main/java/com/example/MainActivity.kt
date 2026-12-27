@@ -51,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.RecordingPhase
 import com.example.ui.RecordingEditViewModel
 import com.example.ui.StudioViewModel
+import com.example.ui.UpdateViewModel
 import com.example.ui.components.EqualizerSheet
 import com.example.ui.screens.RecordingsScreen
 import com.example.ui.screens.RetakeScreen
@@ -87,7 +88,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun NaraStudioApp(
     viewModel: StudioViewModel = viewModel(),
-    editViewModel: RecordingEditViewModel = viewModel()
+    editViewModel: RecordingEditViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel()
 ) {
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -95,6 +97,7 @@ fun NaraStudioApp(
     val scripts by viewModel.scripts.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val noiseCleaning by viewModel.noiseCleaning.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val retake by editViewModel.retake.collectAsStateWithLifecycle()
     val equalizer by editViewModel.equalizer.collectAsStateWithLifecycle()
     val eqPresets by editViewModel.presets.collectAsStateWithLifecycle()
@@ -242,7 +245,11 @@ fun NaraStudioApp(
                                 onCancelRecording = viewModel::cancelCountdownOrRecording,
                                 onAdvanceNextSegment = viewModel::advanceToNextSegment,
                                 onJumpToSegment = viewModel::jumpToSegmentDuringRecording,
-                                onShowMessage = viewModel::postSnackbar
+                                onShowMessage = viewModel::postSnackbar,
+                                updateState = updateState,
+                                onCheckUpdate = updateViewModel::checkNow,
+                                onUpdateApp = updateViewModel::update,
+                                onDismissUpdate = updateViewModel::dismiss
                             )
                         }
 
@@ -317,7 +324,7 @@ fun NaraStudioApp(
         }
     }
 
-    equalizer?.let { state ->
+    equalizer?.takeUnless { it.isHidden }?.let { state ->
         EqualizerSheet(
             state = state,
             presets = eqPresets,

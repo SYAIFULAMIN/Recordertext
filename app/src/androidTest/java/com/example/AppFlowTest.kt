@@ -159,6 +159,14 @@ class AppFlowTest {
     tap("Pasang ke rekaman ini")
     waitText("Equalizer aktif")
     shot("a_aktif")
+    // Pernah macet bila diulang, jadi diuji beberapa kali
+    repeat(3) {
+      tap("Equalizer aktif")
+      waitText("Berhenti")
+      tap("Pasang ke rekaman ini")
+      waitText("Rekam ulang")
+      waitText("Equalizer aktif")
+    }
     val saved = runBlocking { dao.getRecording(id)!! }
     println("HASIL equalizer tersimpan: ${saved.eqGains}")
     assertTrue(saved.eqGains, saved.eqGains!!.matches(Regex("-4,-2,0,3,2,[5-7]")))

@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +69,9 @@ fun EqualizerSheet(
     onDismiss: () -> Unit
 ) {
     val isSaving = state.saveProgress != null
-    val canClose by rememberUpdatedState(!isSaving)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        // Tetap terbuka selama menyimpan, supaya hasil atau pesan gagalnya terlihat
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { canClose }),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         EqualizerContent(
@@ -214,12 +211,20 @@ internal fun EqualizerContent(
                 Text(state.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
             if (state.saveProgress != null) {
-                Text(
-                    "Memasang equalizer…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LinearProgressIndicator(progress = { state.saveProgress }, modifier = Modifier.fillMaxWidth())
+                // Setinggi tombolnya, supaya panel tidak berubah ukuran di tengah proses
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                ) {
+                    Text(
+                        "Memasang equalizer…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LinearProgressIndicator(progress = { state.saveProgress }, modifier = Modifier.fillMaxWidth())
+                }
             } else {
                 Button(
                     onClick = onApply,

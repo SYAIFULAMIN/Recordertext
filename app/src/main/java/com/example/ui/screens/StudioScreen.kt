@@ -105,6 +105,8 @@ import com.example.ui.StudioUiState
 import com.example.ui.components.LiveStudioWaveform
 import com.example.ui.components.ScriptEditorSheet
 import com.example.ui.components.TeleprompterSettingsSheet
+import com.example.ui.components.UpdateNotice
+import com.example.ui.UpdateState
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @Composable
@@ -128,6 +130,10 @@ fun StudioScreen(
     onAdvanceNextSegment: () -> Unit,
     onJumpToSegment: (Int) -> Unit,
     onShowMessage: (String) -> Unit,
+    updateState: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onUpdateApp: () -> Unit,
+    onDismissUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -204,6 +210,15 @@ fun StudioScreen(
                 onEditClick = { showEditorSheet = true },
                 onSettingsClick = { showSettingsSheet = true }
             )
+
+            if (isIdle && updateState.release != null && !updateState.isDismissed) {
+                UpdateNotice(
+                    state = updateState,
+                    onUpdate = onUpdateApp,
+                    onDismiss = onDismissUpdate,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                )
+            }
 
             // Sync mode & pacing strip when script exists
             AnimatedVisibility(visible = studioState.segments.isNotEmpty()) {
@@ -363,6 +378,9 @@ fun StudioScreen(
             onSyncModeChange = onUpdateSyncMode,
             onCountdownChange = onUpdateCountdown,
             onFocusDimmingChange = onUpdateFocusDimming,
+            updateState = updateState,
+            onCheckUpdate = onCheckUpdate,
+            onUpdateApp = onUpdateApp,
             onDismiss = { showSettingsSheet = false }
         )
     }

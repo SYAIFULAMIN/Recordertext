@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +40,7 @@ import com.example.R
 import com.example.data.model.ScriptTimingEngine
 import com.example.data.model.SyncMode
 import com.example.data.repository.TeleprompterSettings
+import com.example.ui.UpdateState
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -56,6 +55,9 @@ fun TeleprompterSettingsSheet(
     onSyncModeChange: (SyncMode) -> Unit,
     onCountdownChange: (Boolean) -> Unit,
     onFocusDimmingChange: (Boolean) -> Unit,
+    updateState: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onUpdateApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -330,7 +332,8 @@ fun TeleprompterSettingsSheet(
                 )
             }
 
-            Spacer(Modifier.height(4.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            VersionRow(updateState, onCheckUpdate, onUpdateApp)
         }
     }
 }
