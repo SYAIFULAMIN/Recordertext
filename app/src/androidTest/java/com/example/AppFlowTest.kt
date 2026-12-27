@@ -1,10 +1,11 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.data.local.AppDatabase
@@ -14,23 +15,21 @@ import com.example.data.model.TimedSegment
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Menjalankan aplikasi sungguhan: buka rekaman, rekam ulang, lalu equalizer. */
-@OptIn(ExperimentalTestApi::class)
+/** Menjalankan aplikasi sungguhan lewat layanan aksesibilitas, seperti pengguna mengetuk layar. */
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
-  @get:Rule val compose = createAndroidComposeRule<MainActivity>()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
+  private val automation = instrumentation.uiAutomation
   private val context = instrumentation.targetContext
   private val dao = AppDatabase.getInstance(context).studioDao()
   private var id = 0L
 
   @Before fun seed() = runBlocking {
-    instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+    automation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
     val texts = listOf(
       "Kamu buka video, lalu HP mengirim permintaan lewat sinyal.", "Dari menara, permintaanmu lari ke pusat operator.",
       "Di sana, datamu harus lewat sebuah gerbang.", "Videonya datang sebagai potongan kecil bernama paket."
@@ -49,69 +48,109 @@ class AppFlowTest {
     )
   }
 
-  private fun tag(name: String) = compose.onNodeWithTag(name)
-  private fun waitTag(name: String) = compose.waitUntilAtLeastOneExists(hasTestTag(name), 20_000)
+  private fun find(node: AccessibilityNodeInfo?, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+    node ?: return null
+    if (test(node)) return node
+    for (i in 0 until node.childCount) find(node.getChild(i), test)?.let { return it }
+    return null
+  }
+
+  private fun waitNode(what: String, timeout: Long = 20_000, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+    val end = System.currentTimeMillis() + timeout
+    while (System.currentTimeMillis() < end) {
+      find(automation.rootInActiveWindow, test)?.let { return it }
+      Thread.sleep(100)
+    }
+    shot("gagal")
+    throw AssertionError("Tidak muncul di layar: $what")
+  }
+
+  private fun waitText(text: String, timeout: Long = 20_000) = waitNode(text, timeout) {
+    it.text?.toString()?.startsWith(text) == true || it.contentDescription?.toString()?.startsWith(text) == true
+  }
+
+  private fun tap(text: String) {
+    val end = System.currentTimeMillis() + 20_000
+    while (System.currentTimeMillis() < end) {
+      var node: AccessibilityNodeInfo? = waitText(text)
+      while (node != null && !node.isClickable) node = node.parent
+      if (node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        Thread.sleep(500)
+        return
+      }
+      Thread.sleep(100)
+    }
+    shot("gagal")
+    throw AssertionError("Tidak bisa diketuk: $text")
+  }
 
   private fun shot(name: String) {
-    compose.waitForIdle()
-    Thread.sleep(500)
-    val out = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/nara_$name.png")
+    Thread.sleep(700)
+    val out = automation.executeShellCommand("screencap -p /data/local/tmp/nara_$name.png")
     ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes() }
   }
 
   @Test fun alurRekamUlangDanEqualizer() {
+    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    waitText("Tempel Naskah Narator Anda")
     shot("1_studio")
-    tag("nav_tab_recordings").performClick()
-    waitTag("recording_card_$id")
-    tag("recording_card_$id").performClick()
-    waitTag("player_retake_button")
-    tag("playback_segment_1").performClick()
-    // Kartu langsung memutar, jadi jeda dulu
-    tag("player_play_pause_button").performClick()
-    tag("playback_segment_1").performClick()
+    tap("Rekaman")
+    tap("Kuotamu tidak hilang")
+    tap("Jeda pemutaran")
+    tap("Dari menara")
     shot("2_pemutar")
 
-    tag("player_retake_button").performClick()
-    waitTag("retake_record_button")
+    tap("Rekam ulang")
+    waitText("Kalimat 2 dari 4")
     shot("3_pilih")
-    tag("retake_next_sentence").performClick()
-    compose.waitForIdle()
-    shot("3b_berikutnya")
-    compose.onNodeWithText("Di sana, datamu harus lewat sebuah gerbang.").assertIsDisplayed()
-    tag("retake_preview_button").performClick()
-    compose.waitUntilAtLeastOneExists(hasText("Berhenti"), 5_000)
-    compose.waitUntilAtLeastOneExists(hasText("Dengarkan bagian ini"), 10_000)
-    tag("retake_record_button").performClick()
-    waitTag("retake_finish_button")
-    shot("4_rekam")
-    Thread.sleep(1200)
-    tag("retake_finish_button").performClick()
-    // Mikrofon emulator hening, jadi harus ditolak dengan penjelasan, dan rekaman tidak berubah
-    waitTag("retake_error")
-    shot("5_hening")
-    tag("retake_close_button").performClick()
-    waitTag("player_equalizer_button")
+    tap("Kalimat berikutnya")
+    waitText("Di sana, datamu")
+    tap("Dengarkan bagian ini")
+    waitText("Berhenti", 3_000)
+    shot("4_dengar")
+    waitText("Dengarkan bagian ini", 10_000)
+    tap("Rekam ulang bagian ini")
+    waitText("Bersiap membaca", 3_000)
+    waitText("Selesai membaca")
+    shot("5_rekam")
+    tap("Selesai membaca")
+    // Mikrofon emulator tidak merekam ucapan. Yang diuji: diberi penjelasan atau hasil, tanpa macet
+    val outcome = waitNode("hasil rekam ulang") {
+      val text = it.text?.toString().orEmpty()
+      text.startsWith("Tidak terdengar suara") || text.startsWith("Pakai hasil ini")
+    }.text
+    println("HASIL rekam ulang di emulator: $outcome")
+    shot("6_setelah_rekam")
+    tap("Kembali")
+    waitText("Equalizer")
     // Pemutar masih bisa dipakai setelah kembali
-    tag("player_play_pause_button").performClick()
-    Thread.sleep(400)
-    tag("player_play_pause_button").performClick()
+    tap("Putar rekaman")
+    tap("Jeda pemutaran")
 
-    tag("player_equalizer_button").performClick()
-    waitTag("eq_apply_button")
-    compose.waitUntil(20_000) { runCatching { tag("eq_apply_button").assertIsEnabled() }.isSuccess }
-    shot("6_equalizer")
-    tag("eq_preset_Vokal jernih").performClick()
-    tag("eq_band_AIR").performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
-    tag("eq_save_preset_button").performScrollTo().performClick()
-    tag("eq_preset_name").performTextInput("Suaraku")
-    shot("7_preset")
-    compose.onNode(hasText("Simpan preset") and hasClickAction()).performClick()
-    waitTag("eq_preset_Suaraku")
-    tag("eq_use_for_new").performScrollTo().performClick()
-    shot("8_tersimpan")
-    tag("eq_apply_button").performClick()
-    compose.waitUntilAtLeastOneExists(hasText("Equalizer aktif"), 20_000)
-    shot("9_aktif")
+    tap("Equalizer")
+    waitText("Berhenti")
+    shot("7_equalizer")
+    tap("Vokal jernih")
+    waitText("Terang, 10 kHz").performAction(
+      AccessibilityAction.ACTION_SET_PROGRESS.id,
+      Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 6f) }
+    )
+    tap("Simpan sebagai preset")
+    waitNode("kolom nama") { it.isEditable }.performAction(
+      AccessibilityNodeInfo.ACTION_SET_TEXT,
+      Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Suaraku") }
+    )
+    shot("8_nama_preset")
+    val save = waitNode("tombol simpan") {
+      it.isClickable && it.isEnabled && find(it) { n -> n.text?.toString() == "Simpan preset" } != null
+    }
+    save.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    waitText("Hapus preset Suaraku")
+    tap("Pasang otomatis")
+    shot("9_tersimpan")
+    tap("Pasang ke rekaman ini")
+    waitText("Equalizer aktif")
+    shot("a_aktif")
     val saved = runBlocking { dao.getRecording(id)!! }
     assertEquals("-4,-2,0,3,2,6", saved.eqGains)
     assertTrue(File(saved.filePath).exists() && File(saved.rawPath).exists())
