@@ -30,7 +30,12 @@ data class UpdateState(
 )
 
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
-    private val updater = AppUpdater(application)
+    private val ujiApk = File(application.filesDir, "uji_update.apk")
+    private val updater = if (!ujiApk.exists()) AppUpdater(application) else AppUpdater(application) { url ->
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(ujiApk.readBytes()).joinToString("") { b -> "%02x".format(b) }
+        if ("versi.json" in url) """{"version":"99.0","notes":"Contoh catatan versi baru.","url":"https://x/y.apk","size":${ujiApk.length()},"sha256":"$sha"}""".byteInputStream()
+        else ujiApk.inputStream()
+    }
     private val _state = MutableStateFlow(UpdateState())
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
