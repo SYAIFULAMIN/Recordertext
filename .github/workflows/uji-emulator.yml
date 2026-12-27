@@ -19,10 +19,11 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMG="system-images;android-34;google_apis;x86_64"
           (yes || true) | sdkmanager "emulator" "platform-tools" "$IMG" > /dev/null
           echo no | avdmanager create avd -n uji -k "$IMG"
           nohup emulator -avd uji -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emu.log; exit 1; }
           bash gradlew :app:connectedDebugAndroidTest || { adb logcat -d | tail -150; exit 1; }
           adb logcat -d | grep "noise turun" || true
