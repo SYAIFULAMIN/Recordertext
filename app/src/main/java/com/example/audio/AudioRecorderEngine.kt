@@ -16,14 +16,15 @@ class AudioRecorderEngine(private val context: Context) {
     private var isRecordingActive = false
     private var isPausedState = false
 
-    fun startRecording(): Result<File> {
+    /** [target] diisi bila rekaman disimpan di tempat lain, misalnya untuk rekam ulang satu bagian. */
+    fun startRecording(target: File? = null): Result<File> {
         return runCatching {
             releaseRecorder()
             val dir = File(context.filesDir, "recordings").apply {
                 if (!exists()) mkdirs()
             }
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val outFile = File(dir, "nara_$stamp.m4a")
+            val outFile = target ?: File(dir, "nara_$stamp.m4a")
 
             val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)

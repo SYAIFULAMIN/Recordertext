@@ -15,6 +15,8 @@ class StudioRepository(private val dao: StudioDao) {
 
     fun observeRecording(id: Long): Flow<RecordingEntity?> = dao.observeRecordingById(id)
 
+    suspend fun getRecording(id: Long): RecordingEntity? = dao.getRecording(id)
+
     suspend fun saveRecording(recording: RecordingEntity): Long = dao.insertRecording(recording)
 
     suspend fun renameRecording(id: Long, newTitle: String) = dao.renameRecording(id, newTitle)
@@ -22,10 +24,7 @@ class StudioRepository(private val dao: StudioDao) {
     suspend fun deleteRecording(recording: RecordingEntity) {
         dao.deleteRecordingById(recording.id)
         withContext(Dispatchers.IO) {
-            runCatching {
-                val file = File(recording.filePath)
-                if (file.exists()) file.delete()
-            }
+            setOf(recording.filePath, recording.rawPath).forEach { File(it).delete() }
         }
     }
 

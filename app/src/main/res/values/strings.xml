@@ -60,11 +60,10 @@
     <string name="copied_timed_script">Transkrip bertanda waktu disalin ke clipboard</string>
     <string name="recording_saved">Rekaman berhasil disimpan</string>
     <string name="script_saved">Naskah disimpan ke pustaka</string>
-    <string name="clipboard_empty">Clipboard kosong — salin teks terlebih dahulu</string>
+    <string name="clipboard_empty">Clipboard kosong. Salin teks naskah dulu.</string>
     <string name="pasted_from_clipboard">Teks berhasil ditempel dari clipboard</string>
 
     <!-- Player Screen -->
-    <string name="player_title">Pemutar Sinkron</string>
     <string name="player_tap_line_hint">Ketuk kalimat mana saja untuk melompat ke momen audio tersebut</string>
     <string name="player_no_script">Rekaman ini tidak memiliki teks narator terlampir.</string>
 

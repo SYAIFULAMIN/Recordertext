@@ -48,8 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.RecordingPhase
+import com.example.ui.RecordingEditViewModel
 import com.example.ui.StudioViewModel
+import com.example.ui.components.EqualizerSheet
 import com.example.ui.screens.RecordingsScreen
+import com.example.ui.screens.RetakeScreen
 import com.example.ui.screens.ScriptsScreen
 import com.example.ui.screens.StudioScreen
 import com.example.ui.theme.NaraStudioTheme
@@ -82,7 +85,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NaraStudioApp(
-    viewModel: StudioViewModel = viewModel()
+    viewModel: StudioViewModel = viewModel(),
+    editViewModel: RecordingEditViewModel = viewModel()
 ) {
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -90,6 +94,11 @@ fun NaraStudioApp(
     val scripts by viewModel.scripts.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val noiseCleaning by viewModel.noiseCleaning.collectAsStateWithLifecycle()
+    val retake by editViewModel.retake.collectAsStateWithLifecycle()
+    val equalizer by editViewModel.equalizer.collectAsStateWithLifecycle()
+    val eqPresets by editViewModel.presets.collectAsStateWithLifecycle()
+    val undoable by editViewModel.undoable.collectAsStateWithLifecycle()
+    val previewPositionMs by editViewModel.previewPositionMs.collectAsStateWithLifecycle()
 
     var currentDestination by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
     var selectedRecordingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -118,13 +127,21 @@ fun NaraStudioApp(
         }
     }
 
+    LaunchedEffect(Unit) {
+        editViewModel.edits.collect { edit ->
+            viewModel.stopPlayback()
+            if (selectedRecordingId == edit.recording.id) viewModel.reopenPlayback(edit.recording, edit.seekMs)
+            viewModel.postSnackbar(edit.message)
+        }
+    }
+
     // Return to Studio tab when pressing Back on other top-level tabs
     BackHandler(enabled = currentDestination != StudioDestination.STUDIO && selectedRecordingId == null) {
         viewModel.stopPlayback()
         currentDestination = StudioDestination.STUDIO
     }
 
-    val isRecordingActive = studioState.recordingPhase != RecordingPhase.IDLE
+    val isRecordingActive = studioState.recordingPhase != RecordingPhase.IDLE || retake != null
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 680.dp
@@ -226,7 +243,24 @@ fun NaraStudioApp(
                             )
                         }
 
-                        StudioDestination.RECORDINGS -> {
+                        StudioDestination.RECORDINGS -> retake?.let { state ->
+                            RetakeScreen(
+                                state = state,
+                                fontSizeSp = settings.fontSizeSp,
+                                previewPositionMs = previewPositionMs,
+                                onClose = { editViewModel.closeRetake() },
+                                onSelectNeighbor = editViewModel::selectNeighbor,
+                                onRangeChange = editViewModel::setRange,
+                                onRangeSettled = editViewModel::settleRange,
+                                onToggleSelectionPreview = editViewModel::toggleSelectionPreview,
+                                onStartTake = editViewModel::startTake,
+                                onCancelTake = editViewModel::cancelTake,
+                                onFinishTake = editViewModel::finishTake,
+                                onToggleResultPreview = editViewModel::toggleResultPreview,
+                                onChooseAgain = editViewModel::chooseAgain,
+                                onSave = editViewModel::saveRetake
+                            )
+                        } ?: run {
                             RecordingsScreen(
                                 recordings = recordings,
                                 selectedRecordingId = selectedRecordingId,
@@ -242,6 +276,19 @@ fun NaraStudioApp(
                                 onDeleteRecording = viewModel::deleteRecording,
                                 noiseCleaning = noiseCleaning,
                                 onRemoveNoise = viewModel::removeNoise,
+                                onRetake = { recording, position ->
+                                    viewModel.stopPlayback()
+                                    editViewModel.openRetake(recording, position)
+                                },
+                                onOpenEqualizer = { recording, position ->
+                                    viewModel.stopPlayback()
+                                    editViewModel.openEqualizer(recording, position)
+                                },
+                                undoableRecordingId = undoable?.after?.id,
+                                onUndoRetake = {
+                                    viewModel.stopPlayback()
+                                    editViewModel.undoRetake()
+                                },
                                 onGoToStudio = { currentDestination = StudioDestination.STUDIO },
                                 onShowMessage = viewModel::postSnackbar
                             )
@@ -264,5 +311,20 @@ fun NaraStudioApp(
                 }
             }
         }
+    }
+
+    equalizer?.let { state ->
+        EqualizerSheet(
+            state = state,
+            presets = eqPresets,
+            isPlaying = previewPositionMs != null,
+            onChange = editViewModel::changeEqualizer,
+            onTogglePreview = editViewModel::toggleEqualizerPreview,
+            onSavePreset = editViewModel::savePreset,
+            onDeletePreset = editViewModel::deletePreset,
+            onUseForNewChange = editViewModel::setUseForNew,
+            onApply = editViewModel::applyEqualizer,
+            onDismiss = editViewModel::closeEqualizer
+        )
     }
 }

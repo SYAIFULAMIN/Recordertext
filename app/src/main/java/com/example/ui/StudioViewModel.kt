@@ -4,7 +4,6 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.audio.AudioNoiseCleaner
 import com.example.audio.AudioPlayerEngine
 import com.example.audio.AudioRecorderEngine
 import com.example.audio.NoiseReductionLevel
@@ -15,6 +14,7 @@ import com.example.data.local.ScriptEntity
 import com.example.data.model.ScriptTimingEngine
 import com.example.data.model.SyncMode
 import com.example.data.model.TimedSegment
+import com.example.data.repository.RecordingEditor
 import com.example.data.repository.StudioPreferencesRepository
 import com.example.data.repository.StudioRepository
 import com.example.data.repository.TeleprompterSettings
@@ -25,11 +25,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,7 +66,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val prefsRepo = StudioPreferencesRepository(application)
     private val recorderEngine = AudioRecorderEngine(application)
     private val playerEngine = AudioPlayerEngine()
-    private val noiseCleaner = AudioNoiseCleaner(application.cacheDir)
+    private val editor = RecordingEditor(application, repository)
 
     val settings: StateFlow<TeleprompterSettings> = prefsRepo.settings.stateIn(
         scope = viewModelScope,
@@ -450,6 +450,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     lastSavedRecordingId = newId
                 )
             }
+            prefsRepo.defaultEq.first()?.let { eq ->
+                try {
+                    editor.applyEq(newId, eq)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    postSnackbar("Rekaman tersimpan, tapi equalizer otomatis gagal dipasang")
+                }
+            }
         }
     }
 
@@ -578,23 +587,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         _noiseCleaning.value = NoiseCleaningState(recording.id, 0f)
         viewModelScope.launch {
-            val source = File(recording.filePath)
-            val target = File(source.parentFile, "${source.nameWithoutExtension}_bersih_${System.currentTimeMillis()}.m4a")
             try {
-                noiseCleaner.clean(source, target, level) { progress ->
+                val clean = editor.removeNoise(recording.id, level) { progress ->
                     _noiseCleaning.value = NoiseCleaningState(recording.id, progress)
                 }
-                val newTitle = "${recording.title} (bersih, ${level.label.lowercase()})"
-                val newId = repository.saveRecording(
-                    recording.copy(
-                        id = 0L,
-                        title = newTitle,
-                        filePath = target.absolutePath,
-                        createdAt = System.currentTimeMillis()
-                    )
-                )
                 _studioState.update {
-                    it.copy(snackbarMessage = "\"$newTitle\" tersimpan", lastSavedRecordingId = newId)
+                    it.copy(snackbarMessage = "\"${clean.title}\" tersimpan", lastSavedRecordingId = clean.id)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -618,6 +616,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             repository.deleteRecording(recording)
             postSnackbar("Rekaman dihapus")
         }
+    }
+
+    /** Membuka versi terbaru setelah rekaman diubah, berhenti di [positionMs]. */
+    fun reopenPlayback(recording: RecordingEntity, positionMs: Long) {
+        openRecordingPlayback(recording, autoPlay = false)
+        seekPlayback(positionMs)
     }
 
     fun openRecordingPlayback(recording: RecordingEntity, autoPlay: Boolean = true) {

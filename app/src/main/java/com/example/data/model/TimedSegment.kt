@@ -2,6 +2,8 @@ package com.example.data.model
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.roundToLong
 
@@ -215,6 +217,32 @@ Terima kasih sudah mendengarkan, dan selamat berkarya!
         return sb.toString().trim()
     }
 
+    /** Gelombang untuk pemutar, dari puncak suara mentah (0..1). */
+    fun waveformFromEnvelope(envelope: FloatArray): String = encodeWaveform(
+        envelope.map { ((ln(it * 32768.0 + 1.0) / ln(32768.0)).toFloat() - 0.35f) / 0.65f }
+    )
+
+    /** Menggeser waktu kalimat setelah bagian [startMs]..[endMs] diganti rekaman sepanjang [newMs]. */
+    fun retimeAfterSplice(
+        segments: List<TimedSegment>,
+        replaced: Int,
+        startMs: Long,
+        endMs: Long,
+        newMs: Long
+    ): List<TimedSegment> {
+        val shift = newMs - (endMs - startMs)
+        return segments.mapIndexed { i, seg ->
+            when {
+                i == replaced -> seg.copy(startMs = startMs, endMs = startMs + newMs)
+                i < replaced -> seg.copy(startMs = minOf(seg.startMs, startMs), endMs = minOf(seg.endMs, startMs))
+                else -> seg.copy(
+                    startMs = maxOf(seg.startMs, endMs) + shift,
+                    endMs = maxOf(seg.endMs, endMs) + shift
+                )
+            }
+        }
+    }
+
     fun encodeWaveform(samples: List<Float>): String {
         if (samples.isEmpty()) return ""
         // Downsample to at most 80 bars for compact storage
@@ -233,11 +261,16 @@ Terima kasih sudah mendengarkan, dan selamat berkarya!
                 peak
             }
         }
-        return reduced.joinToString(",") { String.format("%.2f", it.coerceIn(0f, 1f)) }
+        return reduced.joinToString(",") { String.format(Locale.US, "%.2f", it.coerceIn(0f, 1f)) }
     }
 
     fun decodeWaveform(csv: String): List<Float> {
         if (csv.isBlank()) return emptyList()
-        return csv.split(",").mapNotNull { it.trim().toFloatOrNull()?.coerceIn(0f, 1f) }
+        val parts = csv.split(",")
+        // Versi 1.1 ke bawah menulis angka gaya Indonesia ("0,85"), sehingga tiap nilai terbelah dua
+        if ('.' !in csv && parts.size % 2 == 0) {
+            return parts.chunked(2).mapNotNull { "${it[0].trim()}.${it[1].trim()}".toFloatOrNull()?.coerceIn(0f, 1f) }
+        }
+        return parts.mapNotNull { it.trim().toFloatOrNull()?.coerceIn(0f, 1f) }
     }
 }

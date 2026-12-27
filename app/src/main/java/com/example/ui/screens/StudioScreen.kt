@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -104,7 +105,6 @@ import com.example.ui.components.LiveStudioWaveform
 import com.example.ui.components.ScriptEditorSheet
 import com.example.ui.components.TeleprompterSettingsSheet
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.StudioEmerald
 
 @Composable
 fun StudioScreen(
@@ -400,13 +400,13 @@ private fun StudioTopBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val (badgeColor, badgeText) = when (phase) {
-                    RecordingPhase.RECORDING -> MaterialTheme.colorScheme.primary to "REC"
-                    RecordingPhase.PAUSED -> MaterialTheme.colorScheme.secondary to "JEDA"
-                    RecordingPhase.COUNTDOWN -> MaterialTheme.colorScheme.secondary to "SIAP"
-                    RecordingPhase.IDLE -> StudioEmerald to "STUDIO"
+                    RecordingPhase.RECORDING -> MaterialTheme.colorScheme.primary to "Merekam"
+                    RecordingPhase.PAUSED -> MaterialTheme.colorScheme.secondary to "Jeda"
+                    RecordingPhase.COUNTDOWN -> MaterialTheme.colorScheme.secondary to "Bersiap"
+                    RecordingPhase.IDLE -> MaterialTheme.colorScheme.secondary to ""
                 }
 
-                Surface(
+                if (phase != RecordingPhase.IDLE) Surface(
                     color = badgeColor.copy(alpha = 0.16f),
                     shape = RoundedCornerShape(999.dp)
                 ) {
@@ -909,7 +909,7 @@ private fun TeleprompterSegmentCard(
                 )
 
                 Text(
-                    text = if (isActive) "BACA SEKARANG • ${index + 1}/$totalCount" else "#${index + 1}",
+                    text = if (isActive) "Baca sekarang, ${index + 1} dari $totalCount" else "#${index + 1}",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isActive) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha * 0.8f)
@@ -955,6 +955,24 @@ private fun StudioTransportConsole(
     val phase = studioState.recordingPhase
     val isLive = phase == RecordingPhase.RECORDING || phase == RecordingPhase.PAUSED
     val hasMoreSegments = studioState.activeSegmentIndex < studioState.segments.lastIndex
+    var confirmDiscard by remember { mutableStateOf(false) }
+
+    if (confirmDiscard && isLive) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Buang rekaman ini?") },
+            text = { Text("Suara yang sudah direkam akan hilang dan tidak bisa dikembalikan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onCancel()
+                }) { Text("Buang") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Lanjut merekam") }
+            }
+        )
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -994,7 +1012,7 @@ private fun StudioTransportConsole(
                         text = if (hasMoreSegments) {
                             "${stringResource(R.string.tap_next_cue)} (${studioState.activeSegmentIndex + 2}/${studioState.segments.size})"
                         } else {
-                            "Kalimat Terakhir • Tekan Selesai"
+                            "Kalimat terakhir. Tekan Simpan."
                         },
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -1092,7 +1110,7 @@ private fun StudioTransportConsole(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilledTonalIconButton(
-                        onClick = onCancel,
+                        onClick = { confirmDiscard = true },
                         modifier = Modifier.testTag("record_discard_button")
                     ) {
                         Icon(
@@ -1164,7 +1182,7 @@ private fun CountdownOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "BERSIAP MEMBACA",
+                text = "Bersiap membaca",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -1183,7 +1201,7 @@ private fun CountdownOverlay(
                 )
             }
             Text(
-                text = "Tarik napas — mikrofon aktif otomatis",
+                text = "Tarik napas. Mikrofon menyala setelah hitungan selesai.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
