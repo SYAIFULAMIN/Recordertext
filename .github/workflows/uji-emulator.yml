@@ -25,6 +25,7 @@ jobs:
           echo no | avdmanager create avd -n uji -k "$IMG"
           nohup emulator -avd uji -no-window -no-boot-anim -gpu swiftshader_indirect -skin 1080x2400 > emu.log 2>&1 &
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emu.log; exit 1; }
+          adb shell wm density 480
           HASIL=0
           bash gradlew :app:connectedDebugAndroidTest || HASIL=1
           mkdir -p foto; for f in $(adb shell ls /data/local/tmp | tr -d '\r' | grep nara_); do adb pull /data/local/tmp/$f foto/ > /dev/null; done

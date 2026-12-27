@@ -67,9 +67,9 @@ class AppFlowTest {
     waitTag("player_retake_button")
     tag("playback_segment_1").performClick()
     tag("player_play_pause_button").performClick()
-    shot("2_pemutar")
     tag("player_play_pause_button").performClick()
     tag("playback_segment_1").performClick()
+    shot("2_pemutar")
 
     tag("player_retake_button").performClick()
     waitTag("retake_record_button")
