@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.AudioNoiseCleaner
 import com.example.audio.AudioPlayerEngine
 import com.example.audio.AudioRecorderEngine
+import com.example.audio.NoiseReductionLevel
 import com.example.audio.PlaybackState
 import com.example.data.local.AppDatabase
 import com.example.data.local.RecordingEntity
@@ -16,6 +18,7 @@ import com.example.data.model.TimedSegment
 import com.example.data.repository.StudioPreferencesRepository
 import com.example.data.repository.StudioRepository
 import com.example.data.repository.TeleprompterSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,6 +40,9 @@ enum class RecordingPhase {
     RECORDING,
     PAUSED
 }
+
+/** Proses hilangkan noise yang sedang berjalan. [progress] 0..1 */
+data class NoiseCleaningState(val recordingId: Long, val progress: Float)
 
 data class StudioUiState(
     val recordingPhase: RecordingPhase = RecordingPhase.IDLE,
@@ -59,6 +66,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val prefsRepo = StudioPreferencesRepository(application)
     private val recorderEngine = AudioRecorderEngine(application)
     private val playerEngine = AudioPlayerEngine()
+    private val noiseCleaner = AudioNoiseCleaner(application.cacheDir)
 
     val settings: StateFlow<TeleprompterSettings> = prefsRepo.settings.stateIn(
         scope = viewModelScope,
@@ -82,6 +90,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _studioState = MutableStateFlow(StudioUiState())
     val studioState: StateFlow<StudioUiState> = _studioState.asStateFlow()
+
+    private val _noiseCleaning = MutableStateFlow<NoiseCleaningState?>(null)
+    val noiseCleaning: StateFlow<NoiseCleaningState?> = _noiseCleaning.asStateFlow()
 
     private var timerJob: Job? = null
     private var countdownJob: Job? = null
@@ -559,7 +570,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Membuat rekaman baru yang sudah dibersihkan. Rekaman asli tetap ada sebagai pembanding. */
+    fun removeNoise(recording: RecordingEntity, level: NoiseReductionLevel) {
+        if (_noiseCleaning.value != null) {
+            postSnackbar("Tunggu, masih membersihkan rekaman lain")
+            return
+        }
+        _noiseCleaning.value = NoiseCleaningState(recording.id, 0f)
+        viewModelScope.launch {
+            val source = File(recording.filePath)
+            val target = File(source.parentFile, "${source.nameWithoutExtension}_bersih_${System.currentTimeMillis()}.m4a")
+            try {
+                noiseCleaner.clean(source, target, level) { progress ->
+                    _noiseCleaning.value = NoiseCleaningState(recording.id, progress)
+                }
+                val newTitle = "${recording.title} (bersih, ${level.label.lowercase()})"
+                val newId = repository.saveRecording(
+                    recording.copy(
+                        id = 0L,
+                        title = newTitle,
+                        filePath = target.absolutePath,
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+                _studioState.update {
+                    it.copy(snackbarMessage = "\"$newTitle\" tersimpan", lastSavedRecordingId = newId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                postSnackbar("Gagal menghilangkan noise: ${e.localizedMessage ?: "file tidak bisa dibaca"}")
+            } finally {
+                _noiseCleaning.value = null
+            }
+        }
+    }
+
     fun deleteRecording(recording: RecordingEntity) {
+        if (_noiseCleaning.value?.recordingId == recording.id) {
+            postSnackbar("Tunggu sampai proses hilangkan noise selesai")
+            return
+        }
         if (playbackState.value.loadedRecordingId == recording.id) {
             stopPlayback()
         }
