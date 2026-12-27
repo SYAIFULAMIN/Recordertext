@@ -139,7 +139,8 @@ class AppFlowTest {
     shot("7_equalizer")
     tap("Vokal jernih")
     val slider = waitText("Terang, 10 kHz")
-    println("HASIL slider: rentang ${slider.rangeInfo}, status ${slider.stateDescription}, aksi ${slider.actionList.map { it.id }}")
+    assertEquals("+1 dB", slider.stateDescription?.toString())
+    assertEquals(12f, slider.rangeInfo.max)
     val box = Rect().also { slider.getBoundsInScreen(it) }
     shell("input tap ${box.left + box.width() * 3 / 4} ${box.centerY()}")
     tap("Simpan sebagai preset")
