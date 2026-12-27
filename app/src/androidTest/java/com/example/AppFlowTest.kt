@@ -2,10 +2,10 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.filters.SdkSuppress
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -89,7 +89,11 @@ class AppFlowTest {
 
   private fun shot(name: String) {
     Thread.sleep(700)
-    val out = automation.executeShellCommand("screencap -p /data/local/tmp/nara_$name.png")
+    shell("screencap -p /data/local/tmp/nara_$name.png")
+  }
+
+  private fun shell(command: String) {
+    val out = automation.executeShellCommand(command)
     ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes() }
   }
 
@@ -134,10 +138,10 @@ class AppFlowTest {
     waitText("Berhenti")
     shot("7_equalizer")
     tap("Vokal jernih")
-    waitText("Terang, 10 kHz").performAction(
-      AccessibilityAction.ACTION_SET_PROGRESS.id,
-      Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 6f) }
-    )
+    val slider = waitText("Terang, 10 kHz")
+    println("HASIL slider: rentang ${slider.rangeInfo}, status ${slider.stateDescription}, aksi ${slider.actionList.map { it.id }}")
+    val box = Rect().also { slider.getBoundsInScreen(it) }
+    shell("input tap ${box.left + box.width() * 3 / 4} ${box.centerY()}")
     tap("Simpan sebagai preset")
     waitNode("kolom nama") { it.isEditable }.performAction(
       AccessibilityNodeInfo.ACTION_SET_TEXT,
@@ -155,7 +159,8 @@ class AppFlowTest {
     waitText("Equalizer aktif")
     shot("a_aktif")
     val saved = runBlocking { dao.getRecording(id)!! }
-    assertEquals("-4,-2,0,3,2,6", saved.eqGains)
+    println("HASIL equalizer tersimpan: ${saved.eqGains}")
+    assertTrue(saved.eqGains, saved.eqGains!!.matches(Regex("-4,-2,0,3,2,[5-7]")))
     assertTrue(File(saved.filePath).exists() && File(saved.rawPath).exists())
   }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -193,7 +194,12 @@ internal fun EqualizerContent(
                         .weight(1f)
                         .padding(end = 12.dp)
                 )
-                Switch(checked = state.useForNew, onCheckedChange = null, enabled = !isSaving)
+                Switch(
+                    checked = state.useForNew,
+                    onCheckedChange = null,
+                    enabled = !isSaving,
+                    colors = visibleSwitchColors()
+                )
             }
         }
 
@@ -272,7 +278,8 @@ private fun BandSlider(band: EqBand, gain: Int, enabled: Boolean, onChange: (Int
             enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.secondary,
-                activeTrackColor = MaterialTheme.colorScheme.secondary,
+                // Nilai 0 ada di tengah, jadi batang tidak diisi dari kiri
+                activeTrackColor = MaterialTheme.colorScheme.outline,
                 inactiveTrackColor = MaterialTheme.colorScheme.outline
             ),
             modifier = Modifier
@@ -327,3 +334,10 @@ private fun SavePresetDialog(existing: List<String>, onDismiss: () -> Unit, onSa
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
+
+/** Warna bawaan tema membuat bulatan saklar menyatu dengan latarnya saat mati. */
+@Composable
+internal fun visibleSwitchColors() = SwitchDefaults.colors(
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+)

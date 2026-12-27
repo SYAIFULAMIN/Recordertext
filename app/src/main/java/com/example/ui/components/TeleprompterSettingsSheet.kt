@@ -300,6 +300,7 @@ fun TeleprompterSettingsSheet(
                 Switch(
                     checked = settings.countdownEnabled,
                     onCheckedChange = onCountdownChange,
+                    colors = visibleSwitchColors(),
                     modifier = Modifier.testTag("countdown_switch")
                 )
             }
@@ -324,6 +325,7 @@ fun TeleprompterSettingsSheet(
                 Switch(
                     checked = settings.focusDimmingEnabled,
                     onCheckedChange = onFocusDimmingChange,
+                    colors = visibleSwitchColors(),
                     modifier = Modifier.testTag("focus_dimming_switch")
                 )
             }
