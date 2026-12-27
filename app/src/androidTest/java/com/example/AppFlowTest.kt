@@ -66,7 +66,7 @@ class AppFlowTest {
     tag("recording_card_$id").performClick()
     waitTag("player_retake_button")
     tag("playback_segment_1").performClick()
-    tag("player_play_pause_button").performClick()
+    // Kartu langsung memutar, jadi jeda dulu
     tag("player_play_pause_button").performClick()
     tag("playback_segment_1").performClick()
     shot("2_pemutar")

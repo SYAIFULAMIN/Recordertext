@@ -51,7 +51,8 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 fun RetakeScreen(
     state: RetakeState,
     fontSizeSp: Int,
-    previewPositionMs: Long?,
+    previewPositionMs: () -> Long?,
+    isPreviewing: Boolean,
     onClose: () -> Unit,
     onSelectNeighbor: (Int) -> Unit,
     onRangeChange: (Long, Long) -> Unit,
@@ -149,7 +150,7 @@ fun RetakeScreen(
                     RetakePhase.LOADING -> if (state.error == null) Progress("Membuka rekaman…", state.progress)
                     RetakePhase.SELECT -> {
                         SecondaryAction(
-                            text = if (previewPositionMs != null) "Berhenti" else "Dengarkan bagian ini",
+                            text = if (isPreviewing) "Berhenti" else "Dengarkan bagian ini",
                             tag = "retake_preview_button",
                             onClick = onToggleSelectionPreview
                         )
@@ -190,7 +191,7 @@ fun RetakeScreen(
                     RetakePhase.PREPARING -> Progress("Menyamakan volume dan jeda…", null)
                     RetakePhase.REVIEW -> {
                         SecondaryAction(
-                            text = if (previewPositionMs != null) "Berhenti" else "Dengarkan lagi",
+                            text = if (isPreviewing) "Berhenti" else "Dengarkan lagi",
                             tag = "retake_result_button",
                             onClick = onToggleResultPreview
                         )
@@ -264,7 +265,7 @@ private fun ScriptLine(state: RetakeState, fontSizeSp: Int, onSelectNeighbor: (I
 @Composable
 private fun RangePicker(
     state: RetakeState,
-    positionMs: Long?,
+    previewPositionMs: () -> Long?,
     onRangeChange: (Long, Long) -> Unit,
     onRangeSettled: () -> Unit
 ) {
@@ -300,6 +301,7 @@ private fun RangePicker(
                     strokeWidth = 2.5.dp.toPx()
                 )
             }
+            val positionMs = previewPositionMs()
             if (positionMs != null && positionMs in windowStart..windowEnd) {
                 val x = size.width * (positionMs - windowStart) / span
                 drawLine(playhead, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())

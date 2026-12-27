@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,7 +99,9 @@ fun NaraStudioApp(
     val equalizer by editViewModel.equalizer.collectAsStateWithLifecycle()
     val eqPresets by editViewModel.presets.collectAsStateWithLifecycle()
     val undoable by editViewModel.undoable.collectAsStateWithLifecycle()
-    val previewPositionMs by editViewModel.previewPositionMs.collectAsStateWithLifecycle()
+    // Berubah puluhan kali per detik, jadi hanya dibaca di layar yang memakainya
+    val previewPosition = editViewModel.previewPositionMs.collectAsStateWithLifecycle()
+    val isPreviewing by remember { derivedStateOf { previewPosition.value != null } }
 
     var currentDestination by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
     var selectedRecordingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -247,7 +250,8 @@ fun NaraStudioApp(
                             RetakeScreen(
                                 state = state,
                                 fontSizeSp = settings.fontSizeSp,
-                                previewPositionMs = previewPositionMs,
+                                previewPositionMs = { previewPosition.value },
+                                isPreviewing = isPreviewing,
                                 onClose = { editViewModel.closeRetake() },
                                 onSelectNeighbor = editViewModel::selectNeighbor,
                                 onRangeChange = editViewModel::setRange,
@@ -317,7 +321,7 @@ fun NaraStudioApp(
         EqualizerSheet(
             state = state,
             presets = eqPresets,
-            isPlaying = previewPositionMs != null,
+            isPlaying = isPreviewing,
             onChange = editViewModel::changeEqualizer,
             onTogglePreview = editViewModel::toggleEqualizerPreview,
             onSavePreset = editViewModel::savePreset,

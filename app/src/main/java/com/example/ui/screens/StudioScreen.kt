@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -684,8 +685,9 @@ private fun EmptyTeleprompterStage(
                             onClick = onWriteClick,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("empty_write_script_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Icon(
@@ -701,8 +703,9 @@ private fun EmptyTeleprompterStage(
                             onClick = onLoadSampleClick,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("empty_sample_script_button"),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Text(stringResource(R.string.action_try_sample))
