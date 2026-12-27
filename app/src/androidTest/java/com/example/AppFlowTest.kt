@@ -139,7 +139,7 @@ class AppFlowTest {
     shot("6c_diganti")
     val edited = runBlocking { dao.getRecording(id)!! }
     println("HASIL durasi setelah diganti ${edited.durationMs}, segmen ${edited.timedSegmentsJson}")
-    assertTrue("${edited.durationMs}", edited.durationMs in 11100..11600)
+    assertTrue("${edited.durationMs}", edited.durationMs in 11500..11750)
     tap("Putar rekaman")
     tap("Jeda pemutaran")
     tap("Urungkan")
