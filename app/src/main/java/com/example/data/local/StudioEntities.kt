@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class RecordingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val title: String,
+    /** File yang diputar dan dibagikan. */
     val filePath: String,
     val durationMs: Long,
     val createdAt: Long = System.currentTimeMillis(),
@@ -15,8 +16,16 @@ data class RecordingEntity(
     val wpmUsed: Int,
     val syncMode: String,
     val wordCount: Int,
-    val waveformCsv: String
-)
+    val waveformCsv: String,
+    /** File sebelum equalizer. Null berarti [filePath] belum memakai equalizer. */
+    val sourcePath: String? = null,
+    /** Setelan equalizer yang terpasang, format EqSettings.encode(). */
+    val eqGains: String? = null,
+    /** Nama NoiseReductionLevel bila rekaman ini hasil "Hilangkan noise". */
+    val noiseLevel: String? = null
+) {
+    val rawPath: String get() = sourcePath ?: filePath
+}
 
 @Entity(tableName = "scripts")
 data class ScriptEntity(

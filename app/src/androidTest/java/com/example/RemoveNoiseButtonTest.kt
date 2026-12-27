@@ -35,6 +35,7 @@ class RemoveNoiseButtonTest {
           onSkipPlayback = {}, onSetPlaybackSpeed = {}, onStopPlayback = {}, onRenameRecording = { _, _ -> },
           onDeleteRecording = {}, noiseCleaning = null,
           onRemoveNoise = { rec, level -> chosen = rec.id to level },
+          onRetake = { _, _ -> }, onOpenEqualizer = { _, _ -> }, undoableRecordingId = null, onUndoRetake = {},
           onGoToStudio = {}, onShowMessage = {}
         )
       }

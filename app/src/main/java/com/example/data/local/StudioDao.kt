@@ -16,6 +16,9 @@ interface StudioDao {
     @Query("SELECT * FROM recordings WHERE id = :id")
     fun observeRecordingById(id: Long): Flow<RecordingEntity?>
 
+    @Query("SELECT * FROM recordings WHERE id = :id")
+    suspend fun getRecording(id: Long): RecordingEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecording(recording: RecordingEntity): Long
 

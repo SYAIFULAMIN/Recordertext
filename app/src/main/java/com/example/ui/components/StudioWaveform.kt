@@ -84,7 +84,7 @@ fun InteractivePlaybackWaveform(
     height: Dp = 64.dp
 ) {
     val playedColor = MaterialTheme.colorScheme.primary
-    val unplayedColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    val unplayedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val markerColor = MaterialTheme.colorScheme.secondary
     val playheadColor = MaterialTheme.colorScheme.onSurface
 

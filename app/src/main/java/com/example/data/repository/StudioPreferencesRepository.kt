@@ -8,10 +8,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.audio.EqPreset
+import com.example.audio.EqSettings
 import com.example.data.model.ScriptTimingEngine
 import com.example.data.model.SyncMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.studioDataStore: DataStore<Preferences> by preferencesDataStore(name = "nara_studio_prefs")
 
@@ -35,6 +39,8 @@ class StudioPreferencesRepository(private val context: Context) {
         val FOCUS_DIMMING = booleanPreferencesKey("focus_dimming")
         val ACTIVE_SCRIPT_TITLE = stringPreferencesKey("active_script_title")
         val ACTIVE_SCRIPT_TEXT = stringPreferencesKey("active_script_text")
+        val EQ_PRESETS = stringPreferencesKey("eq_presets")
+        val EQ_DEFAULT = stringPreferencesKey("eq_default")
     }
 
     val settings: Flow<TeleprompterSettings> = context.studioDataStore.data.map { prefs ->
@@ -48,6 +54,45 @@ class StudioPreferencesRepository(private val context: Context) {
             activeScriptText = prefs[Keys.ACTIVE_SCRIPT_TEXT] ?: ""
         )
     }
+
+    /** Preset equalizer buatan pengguna. */
+    val eqPresets: Flow<List<EqPreset>> = context.studioDataStore.data.map { decodePresets(it[Keys.EQ_PRESETS]) }
+
+    /** Setelan yang dipasang otomatis ke setiap rekaman baru, atau null bila tidak ada. */
+    val defaultEq: Flow<EqSettings?> = context.studioDataStore.data.map { EqSettings.decode(it[Keys.EQ_DEFAULT]) }
+
+    suspend fun updateDefaultEq(settings: EqSettings?) {
+        context.studioDataStore.edit {
+            if (settings == null) it.remove(Keys.EQ_DEFAULT) else it[Keys.EQ_DEFAULT] = settings.encode()
+        }
+    }
+
+    /** Preset dengan nama yang sama ditimpa. */
+    suspend fun saveEqPreset(name: String, settings: EqSettings) {
+        editPresets { list -> list.filterNot { it.name.equals(name, ignoreCase = true) } + EqPreset(name, settings) }
+    }
+
+    suspend fun deleteEqPreset(name: String) {
+        editPresets { list -> list.filterNot { it.name == name } }
+    }
+
+    private suspend fun editPresets(change: (List<EqPreset>) -> List<EqPreset>) {
+        context.studioDataStore.edit { prefs ->
+            val array = JSONArray()
+            change(decodePresets(prefs[Keys.EQ_PRESETS])).forEach {
+                array.put(JSONObject().put("n", it.name).put("g", it.settings.encode()))
+            }
+            prefs[Keys.EQ_PRESETS] = array.toString()
+        }
+    }
+
+    private fun decodePresets(json: String?): List<EqPreset> = runCatching {
+        val array = JSONArray(json ?: "[]")
+        (0 until array.length()).mapNotNull { i ->
+            val item = array.getJSONObject(i)
+            EqSettings.decode(item.getString("g"))?.let { EqPreset(item.getString("n"), it) }
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun updateWpm(wpm: Int) {
         context.studioDataStore.edit { it[Keys.WPM] = wpm.coerceIn(ScriptTimingEngine.MIN_WPM, ScriptTimingEngine.MAX_WPM) }

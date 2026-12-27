@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,10 +31,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
@@ -51,7 +53,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.example.R
+import com.example.audio.EqSettings
 import com.example.audio.NoiseReductionLevel
 import com.example.audio.PlaybackState
 import com.example.data.local.RecordingEntity
@@ -108,6 +112,10 @@ fun RecordingsScreen(
     onDeleteRecording: (RecordingEntity) -> Unit,
     noiseCleaning: NoiseCleaningState?,
     onRemoveNoise: (RecordingEntity, NoiseReductionLevel) -> Unit,
+    onRetake: (RecordingEntity, Long) -> Unit,
+    onOpenEqualizer: (RecordingEntity, Long) -> Unit,
+    undoableRecordingId: Long?,
+    onUndoRetake: () -> Unit,
     onGoToStudio: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -158,14 +166,24 @@ fun RecordingsScreen(
                                 onStopPlayback()
                                 onSelectRecording(null)
                             },
-                            onTogglePlayback = onTogglePlayback,
-                            onSeekPlayback = onSeekPlayback,
+                            onTogglePlayback = {
+                                if (playbackState.loadedRecordingId == selectedRecording.id) onTogglePlayback()
+                                else onOpenPlayback(selectedRecording, true)
+                            },
+                            onSeekPlayback = { ms ->
+                                if (playbackState.loadedRecordingId != selectedRecording.id) onOpenPlayback(selectedRecording, false)
+                                onSeekPlayback(ms)
+                            },
                             onSkipPlayback = onSkipPlayback,
                             onSetPlaybackSpeed = onSetPlaybackSpeed,
                             onRenameClick = { recordingPendingRename = selectedRecording },
                             onDeleteClick = { recordingPendingDelete = selectedRecording },
                             noiseCleaning = noiseCleaning,
                             onRemoveNoiseClick = { recordingPendingNoise = selectedRecording },
+                            onRetakeClick = { onRetake(selectedRecording, it) },
+                            onEqualizerClick = { onOpenEqualizer(selectedRecording, it) },
+                            canUndoRetake = undoableRecordingId == selectedRecording.id,
+                            onUndoRetake = onUndoRetake,
                             onShowMessage = onShowMessage
                         )
                     } else {
@@ -198,14 +216,24 @@ fun RecordingsScreen(
                         onStopPlayback()
                         onSelectRecording(null)
                     },
-                    onTogglePlayback = onTogglePlayback,
-                    onSeekPlayback = onSeekPlayback,
+                    onTogglePlayback = {
+                        if (playbackState.loadedRecordingId == selectedRecording.id) onTogglePlayback()
+                        else onOpenPlayback(selectedRecording, true)
+                    },
+                    onSeekPlayback = { ms ->
+                        if (playbackState.loadedRecordingId != selectedRecording.id) onOpenPlayback(selectedRecording, false)
+                        onSeekPlayback(ms)
+                    },
                     onSkipPlayback = onSkipPlayback,
                     onSetPlaybackSpeed = onSetPlaybackSpeed,
                     onRenameClick = { recordingPendingRename = selectedRecording },
                     onDeleteClick = { recordingPendingDelete = selectedRecording },
                     noiseCleaning = noiseCleaning,
                     onRemoveNoiseClick = { recordingPendingNoise = selectedRecording },
+                    onRetakeClick = { onRetake(selectedRecording, it) },
+                    onEqualizerClick = { onOpenEqualizer(selectedRecording, it) },
+                    canUndoRetake = undoableRecordingId == selectedRecording.id,
+                    onUndoRetake = onUndoRetake,
                     onShowMessage = onShowMessage
                 )
             } else {
@@ -545,6 +573,10 @@ private fun SyncedPlayerPane(
     onDeleteClick: () -> Unit,
     noiseCleaning: NoiseCleaningState?,
     onRemoveNoiseClick: () -> Unit,
+    onRetakeClick: (Long) -> Unit,
+    onEqualizerClick: (Long) -> Unit,
+    canUndoRetake: Boolean,
+    onUndoRetake: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -607,15 +639,10 @@ private fun SyncedPlayerPane(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = recording.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.player_title),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
                 )
             }
 
@@ -690,14 +717,13 @@ private fun SyncedPlayerPane(
             }
         }
 
-        // Hilangkan noise: tombol, atau progres bila sedang diproses
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (noiseCleaning != null) {
+        if (noiseCleaning != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = if (noiseCleaning.recordingId == recording.id) {
                         "Menghilangkan noise… ${(noiseCleaning.progress * 100).toInt()}%"
@@ -711,21 +737,58 @@ private fun SyncedPlayerPane(
                     progress = { noiseCleaning.progress },
                     modifier = Modifier.fillMaxWidth()
                 )
-            } else {
-                OutlinedButton(
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                EditTool(
+                    icon = Icons.Rounded.Mic,
+                    label = "Rekam ulang",
+                    onClick = { onRetakeClick(currentPosMs) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("player_retake_button")
+                )
+                EditTool(
+                    icon = Icons.Rounded.CleaningServices,
+                    label = "Hilangkan noise",
                     onClick = onRemoveNoiseClick,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .testTag("player_remove_noise_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoFixHigh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Hilangkan Noise")
-                }
+                )
+                EditTool(
+                    icon = Icons.Rounded.Equalizer,
+                    label = if (EqSettings.decode(recording.eqGains) != null) "Equalizer aktif" else "Equalizer",
+                    onClick = { onEqualizerClick(currentPosMs) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("player_equalizer_button")
+                )
+            }
+        }
+        if (canUndoRetake) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Satu bagian sudah diganti.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = onUndoRetake,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("player_undo_retake_button")
+                ) { Text("Urungkan", color = MaterialTheme.colorScheme.secondary) }
             }
         }
 
@@ -753,7 +816,7 @@ private fun SyncedPlayerPane(
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("synced_transcript_list")
@@ -892,24 +955,40 @@ private fun SyncedPlayerPane(
 }
 
 @Composable
+private fun EditTool(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.heightIn(min = 64.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
 private fun PlaybackSegmentRow(
     segment: TimedSegment,
     isActive: Boolean,
     onClick: () -> Unit
 ) {
     val bg by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
+        targetValue = if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
         label = "playback_seg_bg"
     )
-    val border by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
-        label = "playback_seg_border"
-    )
-
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = bg,
-        border = BorderStroke(if (isActive) 1.5.dp else 1.dp, border),
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
