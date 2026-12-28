@@ -334,6 +334,7 @@ fun TeleprompterSettingsSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             VersionRow(updateState, onCheckUpdate, onUpdateApp)
+            AboutRow()
         }
     }
 }

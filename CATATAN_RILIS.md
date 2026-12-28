@@ -1,1 +1,1 @@
-Baru: buat video per bagian dengan naskah besar di layar, potret atau lanskap, lalu gabungkan jadi satu video.
+Baru: menu Tentang aplikasi di pengaturan.
