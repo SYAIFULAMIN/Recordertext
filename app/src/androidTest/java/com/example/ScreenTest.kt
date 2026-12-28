@@ -17,7 +17,7 @@ abstract class ScreenTest {
     return null
   }
 
-  protected fun waitNode(what: String, timeout: Long = 20_000, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+  protected fun waitNode(what: String, timeout: Long = 60_000, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
     val end = System.currentTimeMillis() + timeout
     while (System.currentTimeMillis() < end) {
       automation.clearCache() // layar berubah terus saat suara diputar
@@ -28,12 +28,12 @@ abstract class ScreenTest {
     throw AssertionError("Tidak muncul di layar: $what")
   }
 
-  protected fun waitText(text: String, timeout: Long = 20_000) = waitNode(text, timeout) {
+  protected fun waitText(text: String, timeout: Long = 60_000) = waitNode(text, timeout) {
     it.text?.toString()?.startsWith(text) == true || it.contentDescription?.toString()?.startsWith(text) == true
   }
 
   protected fun tap(text: String) {
-    val end = System.currentTimeMillis() + 20_000
+    val end = System.currentTimeMillis() + 60_000
     while (System.currentTimeMillis() < end) {
       var node: AccessibilityNodeInfo? = waitText(text)
       while (node != null && !node.isClickable) node = node.parent

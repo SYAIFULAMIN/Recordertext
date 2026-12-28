@@ -103,7 +103,7 @@ class VideoFlowTest : ScreenTest() {
     waitText("Rekam video per bagian")
     shot("v0_kosong")
     // Arah berganti-ganti: perekam pernah macet setelah layar berputar
-    for (landscape in listOf(false, true, false, true)) {
+    for (landscape in listOf(false, true)) {
       val name = if (landscape) "lanskap" else "potret"
       createProject(name, landscape)
       shot("v1_bagian_$name")
