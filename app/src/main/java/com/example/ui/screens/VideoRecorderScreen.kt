@@ -208,7 +208,7 @@ private fun statusText(state: VideoRecorderState, part: VideoPart): String {
     val left = (part.targetMs - state.elapsedMs + 999) / 1000
     return when (state.phase) {
         VideoPhase.READY -> if (part.clipPath != null) "Sudah direkam" else "Target ${part.targetMs / 1000} detik"
-        VideoPhase.COUNTDOWN -> "Mulai dalam ${state.countdown}"
+        VideoPhase.COUNTDOWN -> if (state.countdown > 0) "Mulai dalam ${state.countdown}" else "Menyiapkan kamera, tunggu…"
         VideoPhase.RECORDING -> if (left > 0) "Merekam, sisa $left detik" else "Merekam, berhenti setelah Anda diam"
         VideoPhase.PAUSED -> "Dijeda, sisa ${left.coerceAtLeast(0)} detik"
         VideoPhase.SAVING -> "Menyimpan…"

@@ -172,7 +172,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             val detector = SpeechEndDetector(part.targetMs)
             discardTake = false
             videoCapture.targetRotation = rotation
-            _recorder.update { it?.copy(phase = VideoPhase.RECORDING) }
+            _recorder.update { it?.copy(countdown = 0) }
             recording = videoCapture.output
                 .prepareRecording(getApplication(), FileOutputOptions.Builder(file).build())
                 .withAudioEnabled()
@@ -184,7 +184,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val elapsed = event.recordingStats.recordedDurationNanos / 1_000_000
         when (event) {
             is VideoRecordEvent.Status -> {
-                _recorder.update { it?.copy(elapsedMs = elapsed) }
+                // "Merekam" baru tampil setelah gambar benar-benar tersimpan, supaya kata pertama tidak hilang
+                if (elapsed > 0) _recorder.update {
+                    it?.copy(elapsedMs = elapsed, phase = if (it.phase == VideoPhase.COUNTDOWN) VideoPhase.RECORDING else it.phase)
+                }
                 val level = event.recordingStats.audioStats.audioAmplitude.toFloat()
                 if (_recorder.value?.phase == VideoPhase.RECORDING && detector.isFinished(elapsed, level)) finishTake()
             }
@@ -194,7 +197,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 if (!discardTake && elapsed >= MIN_CLIP_MS && file.length() > 0) saveTake(file, index, elapsed)
                 else {
                     file.delete()
-                    val message = if (discardTake) null else "Rekaman gagal atau terlalu singkat. Coba lagi."
+                    val message = if (discardTake) null else "Rekaman gagal atau terlalu singkat. Coba lagi. (kode ${event.error})"
                     _recorder.update { it?.copy(phase = VideoPhase.READY, elapsedMs = 0, error = message) }
                 }
             }

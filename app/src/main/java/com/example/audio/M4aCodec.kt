@@ -76,7 +76,7 @@ object M4aCodec {
                             val mono = toMono(buffer, channels)
                             onSamples(mono)
                             if (durationUs > 0) {
-                                onProgress((info.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 1f))
+                                onProgress(wholePercent((info.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 1f)))
                             }
                         }
                         codec.releaseOutputBuffer(index, false)
@@ -138,7 +138,7 @@ object M4aCodec {
                             } else {
                                 codec.queueInputBuffer(index, 0, bytes, timeUs, 0)
                                 samplesSent += bytes / 2
-                                onProgress((samplesSent.toFloat() / totalSamples.coerceAtLeast(1L)).coerceIn(0f, 1f))
+                                onProgress(wholePercent((samplesSent.toFloat() / totalSamples.coerceAtLeast(1L)).coerceIn(0f, 1f)))
                             }
                         }
                     }
@@ -195,4 +195,7 @@ object M4aCodec {
             (sum / channels).toShort()
         }
     }
+
+    /** Layar hanya digambar ulang bila angkanya berubah, bukan di setiap potongan suara. */
+    private fun wholePercent(progress: Float) = (progress * 100).toInt() / 100f
 }
