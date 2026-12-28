@@ -149,7 +149,9 @@ class VideoFlowTest : ScreenTest() {
       // Klip yang dibatalkan tidak menumpuk
       assertEquals(2, File(context.filesDir, "video").listFiles()!!.size)
       tap("Hapus proyek video")
-      tap("Hapus")
+      waitText("Hapus proyek ini?")
+      waitNode("tombol hapus") { it.isClickable && find(it) { n -> n.text?.toString() == "Hapus" } != null }
+        .performAction(AccessibilityNodeInfo.ACTION_CLICK)
       waitText("Rekam video per bagian")
       Thread.sleep(500)
       assertEquals(0, File(context.filesDir, "video").listFiles()!!.size)

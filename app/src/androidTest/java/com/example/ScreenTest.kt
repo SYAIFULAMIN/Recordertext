@@ -24,7 +24,7 @@ abstract class ScreenTest {
       find(automation.rootInActiveWindow, test)?.let { return it }
       Thread.sleep(100)
     }
-    shot("gagal")
+    shot("0gagal_${javaClass.simpleName}")
     throw AssertionError("Tidak muncul di layar: $what")
   }
 
@@ -43,7 +43,7 @@ abstract class ScreenTest {
       }
       Thread.sleep(100)
     }
-    shot("gagal")
+    shot("0gagal_${javaClass.simpleName}")
     throw AssertionError("Tidak bisa diketuk: $text")
   }
 
