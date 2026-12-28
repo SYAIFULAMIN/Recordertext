@@ -3,10 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.RequiresPermission
-import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
-import androidx.camera.video.Quality
-import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
@@ -73,11 +70,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private val _export = MutableStateFlow<VideoExportState?>(null)
     val export: StateFlow<VideoExportState?> = _export.asStateFlow()
 
-    val videoCapture: VideoCapture<Recorder> = VideoCapture.withOutput(
-        Recorder.Builder()
-            .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD)))
-            .build()
-    )
+    private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var countdown: Job? = null
     private var exporting: Job? = null
@@ -140,6 +133,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         _recorder.value = VideoRecorderState(partIndex)
     }
 
+    /** Dipanggil setiap kamera selesai dibuka, dengan perekam baru. */
+    fun onCameraReady(capture: VideoCapture<Recorder>) {
+        videoCapture = capture
+    }
+
     fun selectPart(index: Int) {
         _recorder.update { if (it?.phase == VideoPhase.READY) VideoRecorderState(index) else it }
     }
@@ -157,6 +155,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     fun startTake(rotation: Int) {
         val state = _recorder.value ?: return
         val part = project.value?.parts?.getOrNull(state.partIndex) ?: return
+        val capture = videoCapture ?: return
         if (state.phase != VideoPhase.READY) return
         // Langsung ditandai, supaya ketukan ganda tidak memulai dua rekaman
         _recorder.value = VideoRecorderState(state.partIndex, VideoPhase.COUNTDOWN)
@@ -171,9 +170,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             val file = File(folder, "klip_${System.currentTimeMillis()}.mp4")
             val detector = SpeechEndDetector(part.targetMs)
             discardTake = false
-            videoCapture.targetRotation = rotation
+            capture.targetRotation = rotation
             _recorder.update { it?.copy(countdown = 0) }
-            recording = videoCapture.output
+            recording = capture.output
                 .prepareRecording(getApplication(), FileOutputOptions.Builder(file).build())
                 .withAudioEnabled()
                 .start(ContextCompat.getMainExecutor(getApplication())) { onRecordEvent(it, file, state.partIndex, detector) }

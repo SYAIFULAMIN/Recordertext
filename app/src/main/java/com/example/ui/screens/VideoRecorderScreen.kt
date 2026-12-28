@@ -13,6 +13,9 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.camera.view.PreviewView
@@ -81,8 +84,8 @@ private val PERMISSIONS = arrayOf(Manifest.permission.CAMERA, Manifest.permissio
 fun VideoRecorderScreen(
     project: VideoProjectEntity,
     state: VideoRecorderState,
-    videoCapture: VideoCapture<Recorder>,
     fontSizeSp: Int,
+    onCameraReady: (VideoCapture<Recorder>) -> Unit,
     onClose: () -> Unit,
     onSelectPart: (Int) -> Unit,
     onStart: (rotation: Int) -> Unit,
@@ -164,7 +167,7 @@ fun VideoRecorderScreen(
         }
     }
     val camera = @Composable { modifier: Modifier ->
-        if (isGranted) CameraPreview(videoCapture, project.isLandscape, modifier) { cameraError = it }
+        if (isGranted) CameraPreview(project.isLandscape, modifier, onCameraReady) { cameraError = it }
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -264,7 +267,7 @@ private fun PartStrip(parts: List<VideoPart>, state: VideoRecorderState, onSelec
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("Bagian ${index + 1}", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = if (isRecorded) "Selesai" else "${part.targetMs / 1000} detik",
+                        text = if (isRecorded) "Terekam" else "${part.targetMs / 1000} detik",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -275,9 +278,9 @@ private fun PartStrip(parts: List<VideoPart>, state: VideoRecorderState, onSelec
 
 @Composable
 private fun CameraPreview(
-    videoCapture: VideoCapture<Recorder>,
     isLandscape: Boolean,
     modifier: Modifier,
+    onReady: (VideoCapture<Recorder>) -> Unit,
     onError: (String?) -> Unit
 ) {
     val context = LocalContext.current
@@ -295,8 +298,12 @@ private fun CameraPreview(
                 .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY).build()
             val preview = Preview.Builder().setResolutionSelector(ratio).build()
             preview.surfaceProvider = previewView.surfaceProvider
+            // Perekam selalu baru: yang lama bisa macet bila dipakai lagi setelah layar berputar
+            val quality = QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD))
+            val videoCapture = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(quality).build())
             provider.unbindAll()
             provider.bindToLifecycle(owner, selector, preview, videoCapture)
+            onReady(videoCapture)
             onError(null)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

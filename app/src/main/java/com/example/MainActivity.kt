@@ -344,8 +344,8 @@ fun NaraStudioApp(
                                 recorder != null -> VideoRecorderScreen(
                                     project = project,
                                     state = recorder,
-                                    videoCapture = videoViewModel.videoCapture,
                                     fontSizeSp = settings.fontSizeSp,
+                                    onCameraReady = videoViewModel::onCameraReady,
                                     onClose = videoViewModel::closeRecorder,
                                     onSelectPart = videoViewModel::selectPart,
                                     onStart = videoViewModel::startTake,
