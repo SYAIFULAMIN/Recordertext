@@ -1,1 +1,1 @@
-Update langsung dari aplikasi, rekam ulang satu bagian, dan equalizer dengan preset.
+Baru: buat video per bagian dengan naskah besar di layar, potret atau lanskap, lalu gabungkan jadi satu video.

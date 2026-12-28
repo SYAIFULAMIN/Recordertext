@@ -6,4 +6,7 @@
     <cache-path
         name="update"
         path="update/" />
+    <cache-path
+        name="video"
+        path="video/" />
 </paths>

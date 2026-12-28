@@ -96,7 +96,7 @@ object TakeSplicer {
     }
 
     /** Dari awal kata pertama sampai akhir kata terakhir, atau null bila tidak ada suara. */
-    private fun speechRange(x: ShortArray, rate: Int): IntRange? {
+    fun speechRange(x: ShortArray, rate: Int): IntRange? {
         val frame = rate / 100
         val levels = frameLevels(x, frame)
         val threshold = speechThreshold(levels) ?: return null

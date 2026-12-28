@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.data.model.VideoPart
 
 @Entity(tableName = "recordings")
 data class RecordingEntity(
@@ -36,3 +37,14 @@ data class ScriptEntity(
     val preferredWpm: Int,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "video_projects")
+data class VideoProjectEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val title: String,
+    val isLandscape: Boolean,
+    val partsJson: String,
+    val createdAt: Long = System.currentTimeMillis()
+) {
+    val parts: List<VideoPart> get() = VideoPart.decode(partsJson)
+}
