@@ -1,10 +1,13 @@
 package com.example
 
+import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -18,9 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -52,11 +57,15 @@ import com.example.ui.RecordingPhase
 import com.example.ui.RecordingEditViewModel
 import com.example.ui.StudioViewModel
 import com.example.ui.UpdateViewModel
+import com.example.ui.VideoViewModel
 import com.example.ui.components.EqualizerSheet
 import com.example.ui.screens.RecordingsScreen
 import com.example.ui.screens.RetakeScreen
 import com.example.ui.screens.ScriptsScreen
 import com.example.ui.screens.StudioScreen
+import com.example.ui.screens.VideoListScreen
+import com.example.ui.screens.VideoProjectScreen
+import com.example.ui.screens.VideoRecorderScreen
 import com.example.ui.theme.NaraStudioTheme
 
 private enum class StudioDestination(
@@ -67,6 +76,7 @@ private enum class StudioDestination(
 ) {
     STUDIO(R.string.nav_studio, Icons.Rounded.Mic, Icons.Outlined.Mic, "nav_tab_studio"),
     RECORDINGS(R.string.nav_recordings, Icons.Rounded.GraphicEq, Icons.Outlined.GraphicEq, "nav_tab_recordings"),
+    VIDEO(R.string.nav_video, Icons.Rounded.Videocam, Icons.Outlined.Videocam, "nav_tab_video"),
     SCRIPTS(R.string.nav_scripts, Icons.Rounded.Description, Icons.Outlined.Description, "nav_tab_scripts")
 }
 
@@ -85,11 +95,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@SuppressLint("MissingPermission") // Layar rekam video meminta izinnya sebelum tombol rekam muncul
 @Composable
 fun NaraStudioApp(
     viewModel: StudioViewModel = viewModel(),
     editViewModel: RecordingEditViewModel = viewModel(),
-    updateViewModel: UpdateViewModel = viewModel()
+    updateViewModel: UpdateViewModel = viewModel(),
+    videoViewModel: VideoViewModel = viewModel()
 ) {
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -98,6 +110,10 @@ fun NaraStudioApp(
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val noiseCleaning by viewModel.noiseCleaning.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val videoProjects by videoViewModel.projects.collectAsStateWithLifecycle()
+    val videoProject by videoViewModel.project.collectAsStateWithLifecycle()
+    val videoRecorder by videoViewModel.recorder.collectAsStateWithLifecycle()
+    val videoExport by videoViewModel.export.collectAsStateWithLifecycle()
     val retake by editViewModel.retake.collectAsStateWithLifecycle()
     val equalizer by editViewModel.equalizer.collectAsStateWithLifecycle()
     val eqPresets by editViewModel.presets.collectAsStateWithLifecycle()
@@ -147,7 +163,16 @@ fun NaraStudioApp(
         currentDestination = StudioDestination.STUDIO
     }
 
-    val isRecordingActive = studioState.recordingPhase != RecordingPhase.IDLE || retake != null
+    val isRecordingActive = studioState.recordingPhase != RecordingPhase.IDLE || retake != null || videoRecorder != null
+
+    // Layar mengikuti arah video selama merekam, lalu kembali bebas
+    val activity = LocalActivity.current
+    val orientation = when {
+        videoRecorder == null -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        videoProject?.isLandscape == true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+    LaunchedEffect(orientation) { activity?.requestedOrientation = orientation }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 680.dp
@@ -303,6 +328,44 @@ fun NaraStudioApp(
                                 onGoToStudio = { currentDestination = StudioDestination.STUDIO },
                                 onShowMessage = viewModel::postSnackbar
                             )
+                        }
+
+                        StudioDestination.VIDEO -> {
+                            val project = videoProject
+                            val recorder = videoRecorder
+                            when {
+                                project == null -> VideoListScreen(
+                                    projects = videoProjects,
+                                    studioTitle = settings.activeScriptTitle,
+                                    studioScript = settings.activeScriptText,
+                                    onOpen = videoViewModel::openProject,
+                                    onCreate = videoViewModel::createProject
+                                )
+                                recorder != null -> VideoRecorderScreen(
+                                    project = project,
+                                    state = recorder,
+                                    fontSizeSp = settings.fontSizeSp,
+                                    onCameraReady = videoViewModel::onCameraReady,
+                                    onClose = videoViewModel::closeRecorder,
+                                    onSelectPart = videoViewModel::selectPart,
+                                    onStart = videoViewModel::startTake,
+                                    onTogglePause = videoViewModel::togglePause,
+                                    onFinish = videoViewModel::finishTake,
+                                    onDiscard = videoViewModel::discardTake
+                                )
+                                else -> VideoProjectScreen(
+                                    project = project,
+                                    export = videoExport?.takeIf { it.projectId == project.id },
+                                    onBack = { videoViewModel.openProject(null) },
+                                    onDelete = { videoViewModel.deleteProject(project) },
+                                    onRecord = videoViewModel::openRecorder,
+                                    onEditPart = videoViewModel::editPart,
+                                    onAddPart = videoViewModel::addPart,
+                                    onDeletePart = videoViewModel::deletePart,
+                                    onExport = videoViewModel::exportProject,
+                                    onCancelExport = videoViewModel::cancelExport
+                                )
+                            }
                         }
 
                         StudioDestination.SCRIPTS -> {

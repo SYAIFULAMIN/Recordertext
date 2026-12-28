@@ -89,4 +89,5 @@
     <string name="cd_rewind">Mundur 5 detik</string>
     <string name="cd_forward">Maju 5 detik</string>
     <string name="cd_studio_banner">Ilustrasi mikrofon studio rekaman</string>
+    <string name="nav_video">Video</string>
 </resources>

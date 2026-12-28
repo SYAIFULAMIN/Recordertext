@@ -1,0 +1,107 @@
+package com.example.data.repository
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.annotation.OptIn
+import androidx.core.content.FileProvider
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import com.example.data.model.VideoPart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+fun VideoPart.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setUri(Uri.fromFile(File(clipPath!!)))
+    .setClippingConfiguration(
+        MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
+    )
+    .build()
+
+/** Menggabungkan klip menjadi satu MP4 1080p lalu menyimpannya ke Galeri. Klip asli tidak diubah. */
+@OptIn(UnstableApi::class)
+class VideoExporter(private val context: Context) {
+
+    /** Harus dipanggil dari main thread, sesuai syarat Transformer. */
+    suspend fun export(parts: List<VideoPart>, isLandscape: Boolean, title: String, onProgress: (Float) -> Unit): Uri {
+        val folder = File(context.cacheDir, "video").apply { mkdirs() }
+        val output = File(folder, "NaraStudio_${System.currentTimeMillis()}.mp4")
+        val finished = CompletableDeferred<Unit>()
+        val transformer = Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    finished.complete(Unit)
+                }
+
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                    finished.completeExceptionally(
+                        IOException("Video gagal digabungkan (${exportException.errorCodeName})", exportException)
+                    )
+                }
+            })
+            .build()
+        val (width, height) = if (isLandscape) 1920 to 1080 else 1080 to 1920
+        val frame = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        val sequence = EditedMediaItemSequence.Builder(parts.map { EditedMediaItem.Builder(it.toMediaItem()).build() }).build()
+        try {
+            transformer.start(
+                Composition.Builder(sequence).setEffects(Effects(emptyList(), listOf(frame))).build(),
+                output.path
+            )
+            val progress = ProgressHolder()
+            while (!finished.isCompleted) {
+                if (transformer.getProgress(progress) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(progress.progress / 100f)
+                delay(200)
+            }
+            finished.await()
+            return withContext(Dispatchers.IO) { publish(output, title) }
+        } catch (t: Throwable) {
+            transformer.cancel()
+            output.delete()
+            throw t
+        }
+    }
+
+    private fun publish(file: File, title: String): Uri {
+        // shortcut: di Android 9 ke bawah video hanya bisa dibagikan, tambah izin penyimpanan bila ada yang butuh
+        if (Build.VERSION.SDK_INT < 29) {
+            return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "${title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim()}.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/NaraStudio")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("Galeri tidak bisa ditulisi")
+        try {
+            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        } catch (t: Throwable) {
+            resolver.delete(uri, null, null)
+            throw t
+        }
+        file.delete()
+        return uri
+    }
+}

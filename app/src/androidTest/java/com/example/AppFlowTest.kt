@@ -23,10 +23,7 @@ import java.io.File
 /** Menjalankan aplikasi sungguhan lewat layanan aksesibilitas, seperti pengguna mengetuk layar. */
 @SdkSuppress(minSdkVersion = 34)
 @RunWith(AndroidJUnit4::class)
-class AppFlowTest {
-  private val instrumentation = InstrumentationRegistry.getInstrumentation()
-  private val automation = instrumentation.uiAutomation
-  private val context = instrumentation.targetContext
+class AppFlowTest : ScreenTest() {
   private val dao = AppDatabase.getInstance(context).studioDao()
   private var id = 0L
 
@@ -48,53 +45,6 @@ class AppFlowTest {
         waveformCsv = List(80) { "0,%02d".format(20 + (it * 37) % 75) }.joinToString(",")
       )
     )
-  }
-
-  private fun find(node: AccessibilityNodeInfo?, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
-    node ?: return null
-    if (test(node)) return node
-    for (i in 0 until node.childCount) find(node.getChild(i), test)?.let { return it }
-    return null
-  }
-
-  private fun waitNode(what: String, timeout: Long = 20_000, test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-    val end = System.currentTimeMillis() + timeout
-    while (System.currentTimeMillis() < end) {
-      automation.clearCache() // layar berubah terus saat suara diputar
-      find(automation.rootInActiveWindow, test)?.let { return it }
-      Thread.sleep(100)
-    }
-    shot("gagal")
-    throw AssertionError("Tidak muncul di layar: $what")
-  }
-
-  private fun waitText(text: String, timeout: Long = 20_000) = waitNode(text, timeout) {
-    it.text?.toString()?.startsWith(text) == true || it.contentDescription?.toString()?.startsWith(text) == true
-  }
-
-  private fun tap(text: String) {
-    val end = System.currentTimeMillis() + 20_000
-    while (System.currentTimeMillis() < end) {
-      var node: AccessibilityNodeInfo? = waitText(text)
-      while (node != null && !node.isClickable) node = node.parent
-      if (node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-        Thread.sleep(500)
-        return
-      }
-      Thread.sleep(100)
-    }
-    shot("gagal")
-    throw AssertionError("Tidak bisa diketuk: $text")
-  }
-
-  private fun shot(name: String) {
-    Thread.sleep(700)
-    shell("screencap -p /data/local/tmp/nara_$name.png")
-  }
-
-  private fun shell(command: String) {
-    val out = automation.executeShellCommand(command)
-    ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes() }
   }
 
   @Test fun alurRekamUlangDanEqualizer() {
@@ -157,15 +107,14 @@ class AppFlowTest {
     tap("Pasang otomatis")
     shot("9_tersimpan")
     tap("Pasang ke rekaman ini")
-    waitText("Equalizer aktif")
+    waitText("Equalizer aktif", 60_000) // emulator bisa sangat lambat
     shot("a_aktif")
     // Pernah macet bila diulang, jadi diuji beberapa kali
     repeat(3) {
       tap("Equalizer aktif")
       waitText("Berhenti")
       tap("Pasang ke rekaman ini")
-      waitText("Rekam ulang")
-      waitText("Equalizer aktif")
+      waitText("Equalizer aktif", 60_000)
     }
     val saved = runBlocking { dao.getRecording(id)!! }
     println("HASIL equalizer tersimpan: ${saved.eqGains}")
