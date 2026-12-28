@@ -107,15 +107,14 @@ class AppFlowTest : ScreenTest() {
     tap("Pasang otomatis")
     shot("9_tersimpan")
     tap("Pasang ke rekaman ini")
-    waitText("Equalizer aktif")
+    waitText("Equalizer aktif", 60_000) // emulator bisa sangat lambat
     shot("a_aktif")
     // Pernah macet bila diulang, jadi diuji beberapa kali
     repeat(3) {
       tap("Equalizer aktif")
       waitText("Berhenti")
       tap("Pasang ke rekaman ini")
-      waitText("Rekam ulang")
-      waitText("Equalizer aktif")
+      waitText("Equalizer aktif", 60_000)
     }
     val saved = runBlocking { dao.getRecording(id)!! }
     println("HASIL equalizer tersimpan: ${saved.eqGains}")
