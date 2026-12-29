@@ -5,8 +5,6 @@ name: Build APK
 on:
   push:
     branches: [main]
-    # Perubahan website tidak perlu membangun ulang aplikasi
-    paths-ignore: ['web/**']
   workflow_dispatch:
 
 # Izin menulis dipakai hanya untuk menerbitkan rilis (langkah 8)
