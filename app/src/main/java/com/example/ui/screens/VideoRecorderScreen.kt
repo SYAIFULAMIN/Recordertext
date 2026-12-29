@@ -340,7 +340,8 @@ private fun FocusPrompt(
 ) {
     val bias = lens * 2 - 1
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = BiasAlignment(bias, if (isLandscape) 0f else -1f)) {
-        Column(modifier = Modifier.widthIn(max = 280.dp), horizontalAlignment = BiasAlignment.Horizontal(bias)) {
+        // Layar mendatar pendek, jadi kolomnya lebih lebar supaya naskah 10 detik tetap muat tanpa bergulir
+        Column(modifier = Modifier.widthIn(max = if (isLandscape) 400.dp else 280.dp), horizontalAlignment = BiasAlignment.Horizontal(bias)) {
             Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
             Teleprompter(part, state, fontSizeSp, showTones, Modifier, isStill = true)
         }

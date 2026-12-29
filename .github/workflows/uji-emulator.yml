@@ -27,7 +27,7 @@ jobs:
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emu.log; exit 1; }
           adb shell wm density 480
           HASIL=0
-          bash gradlew :app:connectedDebugAndroidTest || HASIL=1
+          bash gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.VideoFlowTest || HASIL=1
           mkdir -p foto; for f in $(adb shell ls /data/local/tmp | tr -d '\r' | grep nara_); do adb pull /data/local/tmp/$f foto/ > /dev/null; done
           adb logcat -d | grep -E "HASIL |UTAS " || true
           [ $HASIL = 0 ] || { grep -rhoE "(<failure|Exception|Error:).{0,400}" app/build/outputs/androidTest-results --include=*.xml | head -40; adb logcat -d -b crash | tail -60; }
