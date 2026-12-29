@@ -1,0 +1,6 @@
+{
+  // Website statis syaifulamin.com. Tidak ada kode server, hanya berkas di folder public.
+  "name": "syaifulamin-com",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+}
