@@ -1,1 +1,1 @@
-Baru: menu Tentang aplikasi di pengaturan.
+Baru: titik fokus mata saat merekam video, tombol volume untuk merekam, geser antar bagian saat memutar, dan riwayat video.

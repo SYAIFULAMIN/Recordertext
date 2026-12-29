@@ -1,9 +1,10 @@
 package com.example.ui.screens
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,12 +22,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -42,6 +47,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.example.R
@@ -226,7 +236,8 @@ fun VideoProjectScreen(
     val parts = remember(project.partsJson) { project.parts }
     val nextPart = parts.indexOfFirst { it.clipPath == null }
     val isExporting = export != null && export.uri == null && export.error == null
-    var playing by remember { mutableStateOf<List<VideoPart>?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var playFrom by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler(onBack = onBack)
@@ -249,7 +260,7 @@ fun VideoProjectScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${orientationLabel(project.isLandscape)}, ${seconds(parts.sumOf { if (it.clipPath != null) it.clipMs else it.targetMs })}",
+                        text = "${orientationLabel(project.isLandscape)}, ${wholeSeconds(parts.sumOf { if (it.clipPath != null) it.clipMs else it.targetMs })}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -265,7 +276,10 @@ fun VideoProjectScreen(
                         part = part,
                         enabled = !isExporting,
                         onClick = { onRecord(index) },
-                        onPlay = { playing = listOf(part) },
+                        onPlay = {
+                            playFrom = index
+                            isPlaying = true
+                        },
                         onEdit = { editing = index }
                     )
                 }
@@ -290,9 +304,11 @@ fun VideoProjectScreen(
                 } else {
                     export?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     export?.uri?.let { SavedVideo(it) }
-                    val recorded = parts.filter { it.clipPath != null }
-                    if (recorded.isNotEmpty()) {
-                        OutlinedButton(onClick = { playing = recorded }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    if (parts.any { it.clipPath != null }) {
+                        OutlinedButton(onClick = {
+                            playFrom = null
+                            isPlaying = true
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text("Putar berurutan", color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
@@ -313,7 +329,7 @@ fun VideoProjectScreen(
         }
     }
 
-    playing?.let { ClipPlayer(it, project.isLandscape) { playing = null } }
+    if (isPlaying) ClipPlayer(parts, playFrom, project.isLandscape) { isPlaying = false }
     editing?.let { index ->
         PartDialog(
             part = parts.getOrNull(index),
@@ -363,7 +379,7 @@ private fun PartRow(number: Int, part: VideoPart, enabled: Boolean, onClick: () 
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (part.clipPath != null) "Sudah direkam, ${seconds(part.clipMs)}" else "Target ${seconds(part.targetMs)}",
+                text = if (part.clipPath != null) "Sudah direkam, ${wholeSeconds(part.clipMs)}" else "Target ${wholeSeconds(part.targetMs)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -427,47 +443,102 @@ private fun SavedVideo(uri: Uri) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = {
-            val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(send, null))
-        }) { Text("Bagikan") }
+        TextButton(onClick = { shareVideo(context, uri) }) { Text("Bagikan") }
     }
 }
 
-/** Memutar satu atau beberapa klip berurutan, tanpa harus digabung dulu. */
+/**
+ * Memutar klip yang sudah direkam, tanpa harus digabung dulu. Geser ke kiri atau kanan untuk pindah bagian.
+ * [start] diisi bila hanya ingin melihat satu bagian: pemutaran berhenti di akhir bagian itu.
+ */
 @Composable
-fun ClipPlayer(parts: List<VideoPart>, isLandscape: Boolean, onDismiss: () -> Unit) {
+fun ClipPlayer(parts: List<VideoPart>, start: Int?, isLandscape: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val clips = remember { parts.withIndex().filter { it.value.clipPath != null } }
     var isPlaying by remember { mutableStateOf(true) }
+    var current by remember { mutableIntStateOf(clips.indexOfFirst { it.index == start }.coerceAtLeast(0)) }
+    var drag by remember { mutableFloatStateOf(0f) }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItems(parts.map { it.toMediaItem() })
+        ExoPlayer.Builder(context).setPauseAtEndOfMediaItems(start != null).build().apply {
+            setMediaItems(clips.map { it.value.toMediaItem() }, current, C.TIME_UNSET)
             addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(playing: Boolean) {
-                    isPlaying = playing
+                override fun onEvents(player: Player, events: Player.Events) {
+                    isPlaying = player.isPlaying
+                    current = player.currentMediaItemIndex
                 }
             })
             prepare()
             play()
         }
     }
+    val goTo = { index: Int ->
+        if (index in clips.indices) {
+            player.seekToDefaultPosition(index)
+            player.play()
+        }
+    }
     DisposableEffect(player) { onDispose { player.release() } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(color = Color.Black, contentColor = Color.White, modifier = Modifier.fillMaxSize()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 12.dp)) {
+                Row(modifier = Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    clips.indices.forEach { i ->
+                        Box(
+                            Modifier.weight(1f).height(4.dp)
+                                .background(if (i <= current) Color.White else Color.White.copy(alpha = 0.35f), CircleShape)
+                        )
+                    }
+                }
+                Text(
+                    text = "Bagian ${clips[current].index + 1} dari ${parts.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(12.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            val threshold = 48.dp.toPx()
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    if (drag < -threshold) goTo(player.currentMediaItemIndex + 1)
+                                    if (drag > threshold) goTo(player.currentMediaItemIndex - 1)
+                                    drag = 0f
+                                },
+                                onDragCancel = { drag = 0f }
+                            ) { _, amount -> drag += amount }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                     AndroidView(
                         factory = { android.view.TextureView(it).also(player::setVideoTextureView) },
-                        modifier = Modifier.aspectRatio(if (isLandscape) 16f / 9 else 9f / 16)
+                        modifier = Modifier
+                            .graphicsLayer { translationX = drag }
+                            .aspectRatio(if (isLandscape) 16f / 9 else 9f / 16)
                     )
                 }
-                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = onDismiss) { Text("Tutup", color = Color.White) }
+                Text(
+                    text = clips[current].value.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    minLines = 3,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { goTo(current - 1) }, enabled = current > 0) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Bagian sebelumnya")
+                    }
                     TextButton(onClick = {
-                        if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition(0)
-                        if (isPlaying) player.pause() else player.play()
+                        if (player.playbackState == Player.STATE_ENDED) goTo(0)
+                        else if (isPlaying) player.pause() else player.play()
                     }) { Text(if (isPlaying) "Jeda" else "Putar", color = Color.White) }
+                    TextButton(onClick = onDismiss) { Text("Tutup", color = Color.White) }
+                    IconButton(onClick = { goTo(current + 1) }, enabled = current < clips.lastIndex) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "Bagian berikutnya")
+                    }
                 }
             }
         }
@@ -476,4 +547,4 @@ fun ClipPlayer(parts: List<VideoPart>, isLandscape: Boolean, onDismiss: () -> Un
 
 private fun orientationLabel(isLandscape: Boolean) = if (isLandscape) "Lanskap 16:9" else "Potret 9:16"
 
-private fun seconds(ms: Long): String = "${(ms + 500) / 1000} detik"
+internal fun wholeSeconds(ms: Long): String = "${(ms + 500) / 1000} detik"

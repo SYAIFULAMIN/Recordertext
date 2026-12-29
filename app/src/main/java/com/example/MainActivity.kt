@@ -19,11 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
@@ -57,12 +57,15 @@ import com.example.ui.RecordingPhase
 import com.example.ui.RecordingEditViewModel
 import com.example.ui.StudioViewModel
 import com.example.ui.UpdateViewModel
+import com.example.ui.VideoPhase
 import com.example.ui.VideoViewModel
 import com.example.ui.components.EqualizerSheet
+import com.example.ui.screens.HistoryTabs
 import com.example.ui.screens.RecordingsScreen
 import com.example.ui.screens.RetakeScreen
 import com.example.ui.screens.ScriptsScreen
 import com.example.ui.screens.StudioScreen
+import com.example.ui.screens.VideoHistoryScreen
 import com.example.ui.screens.VideoListScreen
 import com.example.ui.screens.VideoProjectScreen
 import com.example.ui.screens.VideoRecorderScreen
@@ -75,7 +78,7 @@ private enum class StudioDestination(
     val testTag: String
 ) {
     STUDIO(R.string.nav_studio, Icons.Rounded.Mic, Icons.Outlined.Mic, "nav_tab_studio"),
-    RECORDINGS(R.string.nav_recordings, Icons.Rounded.GraphicEq, Icons.Outlined.GraphicEq, "nav_tab_recordings"),
+    RECORDINGS(R.string.nav_recordings, Icons.Rounded.History, Icons.Outlined.History, "nav_tab_recordings"),
     VIDEO(R.string.nav_video, Icons.Rounded.Videocam, Icons.Outlined.Videocam, "nav_tab_video"),
     SCRIPTS(R.string.nav_scripts, Icons.Rounded.Description, Icons.Outlined.Description, "nav_tab_scripts")
 }
@@ -124,6 +127,7 @@ fun NaraStudioApp(
 
     var currentDestination by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
     var selectedRecordingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var isVideoHistory by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -138,6 +142,7 @@ fun NaraStudioApp(
         if (result == SnackbarResult.ActionPerformed && savedId != null) {
             val rec = recordings.firstOrNull { it.id == savedId }
             currentDestination = StudioDestination.RECORDINGS
+            isVideoHistory = false
             selectedRecordingId = savedId
             if (rec != null) {
                 viewModel.openRecordingPlayback(rec, autoPlay = true)
@@ -169,6 +174,8 @@ fun NaraStudioApp(
     val activity = LocalActivity.current
     val orientation = when {
         videoRecorder == null -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        // Layar yang terbalik di tengah rekaman akan memutus kamera
+        videoRecorder?.phase != VideoPhase.READY -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
         videoProject?.isLandscape == true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
@@ -297,7 +304,9 @@ fun NaraStudioApp(
                                 onSave = editViewModel::saveRetake
                             )
                         } ?: run {
-                            RecordingsScreen(
+                            val tabs = @Composable { HistoryTabs(isVideoHistory) { isVideoHistory = it } }
+                            if (isVideoHistory) VideoHistoryScreen(tabs) else RecordingsScreen(
+                                tabs = tabs,
                                 recordings = recordings,
                                 selectedRecordingId = selectedRecordingId,
                                 playbackState = playbackState,
@@ -345,6 +354,8 @@ fun NaraStudioApp(
                                     project = project,
                                     state = recorder,
                                     fontSizeSp = settings.fontSizeSp,
+                                    isEyeFocus = settings.eyeFocusEnabled,
+                                    onEyeFocusChange = videoViewModel::setEyeFocus,
                                     onCameraReady = videoViewModel::onCameraReady,
                                     onClose = videoViewModel::closeRecorder,
                                     onSelectPart = videoViewModel::selectPart,

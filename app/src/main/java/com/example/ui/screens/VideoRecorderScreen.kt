@@ -3,7 +3,10 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
+import android.view.KeyEvent
 import android.view.Surface as DisplaySurface
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +37,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -45,6 +51,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,30 +59,37 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.local.VideoProjectEntity
+import com.example.data.model.PhrasePacer
 import com.example.data.model.VideoPart
 import com.example.ui.VideoPhase
 import com.example.ui.VideoRecorderState
+import com.example.ui.components.visibleSwitchColors
 
 private val PERMISSIONS = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
 
@@ -85,6 +99,8 @@ fun VideoRecorderScreen(
     project: VideoProjectEntity,
     state: VideoRecorderState,
     fontSizeSp: Int,
+    isEyeFocus: Boolean,
+    onEyeFocusChange: (Boolean) -> Unit,
     onCameraReady: (VideoCapture<Recorder>) -> Unit,
     onClose: () -> Unit,
     onSelectPart: (Int) -> Unit,
@@ -104,7 +120,7 @@ fun VideoRecorderScreen(
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         isGranted = it.values.all { granted -> granted }
     }
-    var playing by remember { mutableStateOf<VideoPart?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
     BackHandler(onBack = onClose)
@@ -115,6 +131,21 @@ fun VideoRecorderScreen(
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
+
+    val start = { onStart(view.display?.rotation ?: DisplaySurface.ROTATION_0) }
+    // Bagian yang sudah direkam hanya bisa direkam ulang lewat layar, supaya klip bagus tidak tertimpa tanpa sengaja
+    VolumeKeys(isEnabled = isGranted && cameraError == null && !(isReady && part.clipPath != null)) { isUp ->
+        when (state.phase) {
+            VideoPhase.READY -> start()
+            VideoPhase.RECORDING, VideoPhase.PAUSED -> if (isUp) onFinish() else onTogglePause()
+            else -> Unit
+        }
+    }
+
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val lens = lensPosition(view, isLandscape)
+    // Saat memilih bagian, naskah tampil utuh supaya bisa dibaca dulu
+    val isFocusing = isEyeFocus && state.phase in setOf(VideoPhase.COUNTDOWN, VideoPhase.RECORDING, VideoPhase.PAUSED)
 
     val header = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -152,9 +183,19 @@ fun VideoRecorderScreen(
             }
             isReady -> {
                 if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
-                if (part.clipPath != null) SecondaryButton("Putar") { playing = part }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = isEyeFocus, role = Role.Switch, onValueChange = onEyeFocusChange)
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Titik fokus mata", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                    Switch(checked = isEyeFocus, onCheckedChange = null, colors = visibleSwitchColors())
+                }
+                if (part.clipPath != null) SecondaryButton("Putar") { isPlaying = true }
                 PrimaryButton(if (part.clipPath != null) "Rekam ulang" else "Rekam") {
-                    if (cameraError == null) onStart(view.display?.rotation ?: DisplaySurface.ROTATION_0)
+                    if (cameraError == null) start()
                 }
             }
             state.phase == VideoPhase.COUNTDOWN -> SecondaryButton("Batal", onDiscard)
@@ -171,13 +212,19 @@ fun VideoRecorderScreen(
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    header()
-                    Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+        if (isLandscape) {
+            val script = @Composable { modifier: Modifier ->
+                Column(modifier = modifier) {
+                    if (!isFocusing) header()
+                    if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, lens, isLandscape = true, Modifier.weight(1f))
+                    else Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+                    if (isFocusing) header()
                     PartStrip(parts, state, onSelectPart)
                 }
+            }
+            Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Naskah selalu di sisi yang ada kameranya
+                if (lens <= 0.5f) script(Modifier.weight(1f))
                 Column(
                     modifier = Modifier.width(220.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -185,12 +232,15 @@ fun VideoRecorderScreen(
                     camera(Modifier.fillMaxWidth())
                     controls()
                 }
+                if (lens > 0.5f) script(Modifier.weight(1f))
             }
         } else {
             var isLarge by remember { mutableStateOf(false) }
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                header()
-                Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+                if (!isFocusing) header()
+                if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, lens, isLandscape = false, Modifier.weight(1f))
+                else Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+                if (isFocusing) header()
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                     camera(
                         Modifier
@@ -204,17 +254,71 @@ fun VideoRecorderScreen(
             }
         }
     }
-    playing?.let { ClipPlayer(listOf(it), project.isLandscape) { playing = null } }
+    if (isPlaying) ClipPlayer(parts, state.partIndex, project.isLandscape) { isPlaying = false }
 }
 
 private fun statusText(state: VideoRecorderState, part: VideoPart): String {
     val left = (part.targetMs - state.elapsedMs + 999) / 1000
     return when (state.phase) {
-        VideoPhase.READY -> if (part.clipPath != null) "Sudah direkam" else "Target ${part.targetMs / 1000} detik"
+        VideoPhase.READY ->
+            if (part.clipPath != null) "Sudah direkam" else "Target ${part.targetMs / 1000} detik, bisa pakai tombol volume"
         VideoPhase.COUNTDOWN -> if (state.countdown > 0) "Mulai dalam ${state.countdown}" else "Menyiapkan kamera, tunggu…"
         VideoPhase.RECORDING -> if (left > 0) "Merekam, sisa $left detik" else "Merekam, berhenti setelah Anda diam"
         VideoPhase.PAUSED -> "Dijeda, sisa ${left.coerceAtLeast(0)} detik"
         VideoPhase.SAVING -> "Menyimpan…"
+    }
+}
+
+/** Letak lensa depan dari kiri layar, 0 sampai 1. Tanpa data lubang kamera, dianggap di tengah atas. */
+private fun lensPosition(view: View, isLandscape: Boolean): Float {
+    val hole = if (Build.VERSION.SDK_INT >= 28) view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull() else null
+    if (hole == null || view.rootView.width == 0) return if (isLandscape) 0f else 0.5f
+    return (hole.exactCenterX() / view.rootView.width).coerceIn(0f, 1f)
+}
+
+/** Juga dipakai tongsis dan remote Bluetooth, karena biasanya mengirim tombol volume. */
+@Composable
+private fun VolumeKeys(isEnabled: Boolean, onPress: (isUp: Boolean) -> Unit) {
+    val view = LocalView.current
+    val enabled by rememberUpdatedState(isEnabled)
+    val press by rememberUpdatedState(onPress)
+    DisposableEffect(view) {
+        val listener = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event ->
+            val isVolume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+            if (isVolume && enabled && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                press(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+            }
+            isVolume && enabled
+        }
+        ViewCompat.addOnUnhandledKeyEventListener(view, listener)
+        onDispose { ViewCompat.removeOnUnhandledKeyEventListener(view, listener) }
+    }
+}
+
+/** Beberapa kata saja di satu tempat tetap dekat lensa, supaya mata tidak terlihat mengikuti baris. */
+@Composable
+private fun FocusPrompt(part: VideoPart, index: Int, fontSizeSp: Int, lens: Float, isLandscape: Boolean, modifier: Modifier) {
+    val phrases = remember(part.text) { PhrasePacer.split(part.text) }
+    val bias = lens * 2 - 1
+    val align = if (bias < -0.4f) TextAlign.Start else if (bias > 0.4f) TextAlign.End else TextAlign.Center
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = BiasAlignment(bias, if (isLandscape) 0f else -1f)) {
+        Column(horizontalAlignment = BiasAlignment.Horizontal(bias), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
+            Text(
+                text = phrases.getOrElse(index) { "" },
+                fontSize = (fontSizeSp * 1.25f).sp,
+                lineHeight = (fontSizeSp * 1.5f).sp,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = align
+            )
+            Text(
+                text = phrases.getOrElse(index + 1) { "" },
+                fontSize = fontSizeSp.sp,
+                lineHeight = (fontSizeSp * 1.25f).sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align
+            )
+        }
     }
 }
 

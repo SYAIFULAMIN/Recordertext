@@ -3,7 +3,7 @@
 
     <!-- Navigation -->
     <string name="nav_studio">Studio</string>
-    <string name="nav_recordings">Rekaman</string>
+    <string name="nav_recordings">Riwayat</string>
     <string name="nav_scripts">Naskah</string>
 
     <!-- Studio Screen -->
@@ -51,7 +51,7 @@
     <string name="permission_mic_grant">Izinkan Mikrofon</string>
 
     <!-- Recordings Screen -->
-    <string name="recordings_title">Hasil Rekaman</string>
+    <string name="recordings_title">Riwayat</string>
     <string name="recordings_empty_title">Belum Ada Rekaman</string>
     <string name="recordings_empty_desc">Mulai rekam suara narasi Anda di tab Studio. Semua hasil rekaman dan tanda waktu naskahnya akan tersimpan rapi di sini.</string>
     <string name="action_share_audio">Bagikan Audio</string>

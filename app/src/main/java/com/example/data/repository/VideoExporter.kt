@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -26,6 +27,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+
+private const val GALLERY_FOLDER = "Movies/NaraStudio"
 
 fun VideoPart.toMediaItem(): MediaItem = MediaItem.Builder()
     .setUri(Uri.fromFile(File(clipPath!!)))
@@ -89,7 +92,7 @@ class VideoExporter(private val context: Context) {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, "${title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim()}.mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/NaraStudio")
+            put(MediaStore.Video.Media.RELATIVE_PATH, GALLERY_FOLDER)
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
@@ -104,4 +107,27 @@ class VideoExporter(private val context: Context) {
         file.delete()
         return uri
     }
+}
+
+data class MergedVideo(val uri: Uri, val title: String, val durationMs: Long, val createdAt: Long)
+
+/** Riwayat dibaca langsung dari Galeri, jadi selalu cocok dengan video yang benar-benar masih ada. */
+fun mergedVideos(context: Context): List<MergedVideo> {
+    if (Build.VERSION.SDK_INT < 29) return emptyList()
+    val columns = arrayOf(
+        MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
+        MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATE_ADDED
+    )
+    return context.contentResolver.query(
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI, columns,
+        "${MediaStore.Video.Media.RELATIVE_PATH} = ?", arrayOf("$GALLERY_FOLDER/"), "${MediaStore.Video.Media.DATE_ADDED} DESC"
+    )?.use { row ->
+        List(row.count) {
+            row.moveToNext()
+            MergedVideo(
+                ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, row.getLong(0)),
+                row.getString(1).removeSuffix(".mp4"), row.getLong(2), row.getLong(3) * 1000
+            )
+        }
+    }.orEmpty()
 }

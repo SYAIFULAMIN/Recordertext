@@ -51,7 +51,7 @@ class AppFlowTest : ScreenTest() {
     context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     waitText("Tempel Naskah Narator Anda")
     shot("1_studio")
-    tap("Rekaman")
+    tap("Riwayat")
     tap("Kuotamu tidak hilang")
     tap("Jeda pemutaran")
     tap("Dari menara")

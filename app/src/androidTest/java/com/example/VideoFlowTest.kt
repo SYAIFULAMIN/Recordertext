@@ -9,6 +9,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.example.data.local.AppDatabase
+import com.example.data.model.PhrasePacer
 import com.example.data.model.SpeechEndDetector
 import com.example.data.model.VideoPart
 import kotlinx.coroutines.flow.first
@@ -48,6 +49,31 @@ class VideoFlowTest : ScreenTest() {
     assertEquals(11_000L, stopsAt(10_000, 0.01f, 500L..6_000L, 8_000L..10_000L)!!.toLong(), 100)
     // Belum bicara sama sekali
     assertNull(stopsAt(5_000, 0.01f))
+  }
+
+  /** Pembaca mengucapkan tiap frasa selama [readMs] sejak frasa itu muncul, lalu diam. Hasil: waktu berhenti. */
+  private fun focusStopsAt(readMs: Long, breathMs: Long = 0): Long? {
+    val text = "Kamu buka video, lalu HP mengirim permintaan lewat sinyal. Dari menara, permintaanmu lari ke pusat operator."
+    val detector = SpeechEndDetector(7_000)
+    val pacer = PhrasePacer(text, 7_000)
+    var shown = -1
+    var since = 0L
+    return (0L..60_000L step 50).firstOrNull { t ->
+      if (pacer.index != shown) { shown = pacer.index; since = t }
+      val level = if (t - since in (300 + breathMs)..(300 + breathMs + readMs)) 0.3f else 0.01f
+      val finished = detector.isFinished(t, level)
+      pacer.advance(t, detector.isSpeaking(t))
+      finished && pacer.isDone
+    }?.also { assertEquals(pacer.phrases.lastIndex, shown) }
+  }
+
+  @Test fun titikFokusMengikutiPembaca() {
+    val text = "Satu dua tiga empat lima enam, tujuh. Delapan"
+    assertEquals(text, PhrasePacer.split(text).joinToString(" "))
+    assertTrue(PhrasePacer.split(text).all { it.length <= 20 })
+    // Pembaca cepat menunggu teks, pembaca lambat bernapas: keduanya selesai sampai frasa terakhir
+    assertTrue(focusStopsAt(600)!! in 7_000L..16_000L)
+    assertTrue(focusStopsAt(1_500, breathMs = 1_500)!! in 12_000L..30_000L)
   }
 
   private fun assertEquals(expected: Long, actual: Long, delta: Long) =
@@ -116,18 +142,36 @@ class VideoFlowTest : ScreenTest() {
       tap("Selesai")
       // Otomatis tersimpan dan pindah ke bagian berikutnya
       waitText("Bagian 2 dari 2")
-      record(expectPause = false)
+      shell("input keyevent KEYCODE_VOLUME_UP")
+      waitText("Merekam", 15_000)
+      shell("input keyevent KEYCODE_VOLUME_DOWN")
+      waitText("Dijeda")
+      shell("input keyevent KEYCODE_VOLUME_DOWN")
+      waitText("Merekam")
+      Thread.sleep(1500)
       // Dibatalkan, lalu direkam lagi
       tap("Ulangi")
       waitText("Target")
       record(expectPause = false)
-      tap("Selesai")
+      shell("input keyevent KEYCODE_VOLUME_UP")
       waitText("Rekam ulang")
+      shell("input keyevent KEYCODE_VOLUME_UP")
+      Thread.sleep(1500)
+      waitText("Rekam ulang", 1_000)
       shot("v4_selesai_$name")
       tap("Tutup kamera")
       tap("Putar berurutan")
-      Thread.sleep(1500)
+      waitText("Bagian 1 dari 2")
       shot("v5_putar_$name")
+      waitText("Bagian 2 dari 2")
+      tap("Jeda")
+      val (y, left, right) = Triple(1100, 200, 900)
+      shell("input swipe $left $y $right $y 300")
+      waitText("Bagian 1 dari 2")
+      tap("Jeda")
+      shell("input swipe $right $y $left $y 300")
+      waitText("Bagian 2 dari 2")
+      shot("v5_geser_$name")
       tap("Tutup")
       tap("Gabungkan jadi satu video")
       waitText("Tersimpan di Galeri", 120_000)
@@ -157,5 +201,13 @@ class VideoFlowTest : ScreenTest() {
       Thread.sleep(500)
       assertEquals(0, File(context.filesDir, "video").listFiles()!!.size)
     }
+    // Proyek sudah dihapus, tetapi video jadinya tetap ada di riwayat
+    tap("Riwayat")
+    waitText("Rekaman suara")
+    shot("v7_riwayat_suara")
+    tap("Video jadi")
+    waitText("lanskap")
+    waitText("potret")
+    shot("v8_riwayat_video")
   }
 }

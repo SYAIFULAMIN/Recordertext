@@ -15,6 +15,7 @@ import com.example.audio.M4aCodec
 import com.example.audio.TakeSplicer
 import com.example.data.local.AppDatabase
 import com.example.data.local.VideoProjectEntity
+import com.example.data.model.PhrasePacer
 import com.example.data.model.SpeechEndDetector
 import com.example.data.model.VideoPart
 import com.example.data.repository.StudioPreferencesRepository
@@ -44,6 +45,8 @@ data class VideoRecorderState(
     val phase: VideoPhase = VideoPhase.READY,
     val countdown: Int = 3,
     val elapsedMs: Long = 0L,
+    /** Frasa yang tampil di titik fokus. */
+    val phrase: Int = 0,
     val error: String? = null
 )
 
@@ -154,13 +157,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     @RequiresPermission(android.Manifest.permission.RECORD_AUDIO)
     fun startTake(rotation: Int) {
         val state = _recorder.value ?: return
-        val part = project.value?.parts?.getOrNull(state.partIndex) ?: return
+        val parts = project.value?.parts ?: return
+        val part = parts.getOrNull(state.partIndex) ?: return
         val capture = videoCapture ?: return
         if (state.phase != VideoPhase.READY) return
         // Langsung ditandai, supaya ketukan ganda tidak memulai dua rekaman
         _recorder.value = VideoRecorderState(state.partIndex, VideoPhase.COUNTDOWN)
         countdown = viewModelScope.launch {
-            if (preferences.settings.first().countdownEnabled) {
+            val settings = preferences.settings.first()
+            if (settings.countdownEnabled) {
                 for (second in 3 downTo 1) {
                     _recorder.update { it?.copy(countdown = second) }
                     delay(850)
@@ -169,17 +174,20 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             folder.mkdirs()
             val file = File(folder, "klip_${System.currentTimeMillis()}.mp4")
             val detector = SpeechEndDetector(part.targetMs)
+            val pacer = if (settings.eyeFocusEnabled) PhrasePacer(part.text, part.targetMs, PhrasePacer.paceOf(parts)) else null
             discardTake = false
             capture.targetRotation = rotation
             _recorder.update { it?.copy(countdown = 0) }
             recording = capture.output
                 .prepareRecording(getApplication(), FileOutputOptions.Builder(file).build())
                 .withAudioEnabled()
-                .start(ContextCompat.getMainExecutor(getApplication())) { onRecordEvent(it, file, state.partIndex, detector) }
+                .start(ContextCompat.getMainExecutor(getApplication())) { onRecordEvent(it, file, state.partIndex, detector, pacer) }
         }
     }
 
-    private fun onRecordEvent(event: VideoRecordEvent, file: File, index: Int, detector: SpeechEndDetector) {
+    private fun onRecordEvent(
+        event: VideoRecordEvent, file: File, index: Int, detector: SpeechEndDetector, pacer: PhrasePacer?
+    ) {
         val elapsed = event.recordingStats.recordedDurationNanos / 1_000_000
         when (event) {
             is VideoRecordEvent.Status -> {
@@ -188,7 +196,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                     it?.copy(elapsedMs = elapsed, phase = if (it.phase == VideoPhase.COUNTDOWN) VideoPhase.RECORDING else it.phase)
                 }
                 val level = event.recordingStats.audioStats.audioAmplitude.toFloat()
-                if (_recorder.value?.phase == VideoPhase.RECORDING && detector.isFinished(elapsed, level)) finishTake()
+                val isFinished = detector.isFinished(elapsed, level)
+                pacer?.advance(elapsed, detector.isSpeaking(elapsed))
+                pacer?.let { p -> _recorder.update { it?.copy(phrase = p.index) } }
+                // Selama masih ada frasa yang belum tampil, diam berarti menunggu teks, bukan selesai
+                if (_recorder.value?.phase == VideoPhase.RECORDING && isFinished && pacer?.isDone != false) finishTake()
             }
             is VideoRecordEvent.Finalize -> {
                 recording = null
@@ -197,7 +209,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 else {
                     file.delete()
                     val message = if (discardTake) null else "Rekaman gagal atau terlalu singkat. Coba lagi. (kode ${event.error})"
-                    _recorder.update { it?.copy(phase = VideoPhase.READY, elapsedMs = 0, error = message) }
+                    _recorder.update { it?.copy(phase = VideoPhase.READY, elapsedMs = 0, phrase = 0, error = message) }
                 }
             }
             else -> Unit
@@ -235,6 +247,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         return (range.first - 250).coerceAtLeast(0) to (range.second + 400).coerceAtMost(durationMs)
     }
 
+    fun setEyeFocus(enabled: Boolean) {
+        viewModelScope.launch { preferences.updateEyeFocus(enabled) }
+    }
+
     fun togglePause() {
         val state = _recorder.value ?: return
         if (state.phase == VideoPhase.RECORDING) recording?.pause() else recording?.resume()
@@ -250,7 +266,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         countdown?.cancel()
         val active = recording
         if (active == null) {
-            _recorder.update { it?.copy(phase = VideoPhase.READY, elapsedMs = 0) }
+            _recorder.update { it?.copy(phase = VideoPhase.READY, elapsedMs = 0, phrase = 0) }
         } else {
             discardTake = true
             active.stop()

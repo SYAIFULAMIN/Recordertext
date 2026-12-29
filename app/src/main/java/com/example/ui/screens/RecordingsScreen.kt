@@ -92,9 +92,6 @@ import com.example.ui.NoiseCleaningState
 import com.example.ui.components.InteractivePlaybackWaveform
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun RecordingsScreen(
@@ -118,7 +115,8 @@ fun RecordingsScreen(
     onUndoRetake: () -> Unit,
     onGoToStudio: () -> Unit,
     onShowMessage: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tabs: @Composable () -> Unit = {}
 ) {
     val selectedRecording = remember(recordings, selectedRecordingId) {
         recordings.firstOrNull { it.id == selectedRecordingId }
@@ -147,6 +145,7 @@ fun RecordingsScreen(
                     onRenameClick = { recordingPendingRename = it },
                     onDeleteClick = { recordingPendingDelete = it },
                     onGoToStudio = onGoToStudio,
+                    tabs = tabs,
                     modifier = Modifier
                         .weight(0.44f)
                         .fillMaxHeight()
@@ -248,6 +247,7 @@ fun RecordingsScreen(
                         onRenameClick = { recordingPendingRename = it },
                         onDeleteClick = { recordingPendingDelete = it },
                         onGoToStudio = onGoToStudio,
+                        tabs = tabs,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 720.dp)
@@ -313,6 +313,7 @@ private fun RecordingsListPane(
     onRenameClick: (RecordingEntity) -> Unit,
     onDeleteClick: (RecordingEntity) -> Unit,
     onGoToStudio: () -> Unit,
+    tabs: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -332,12 +333,14 @@ private fun RecordingsListPane(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${recordings.size} rekaman lokal",
+                    text = "${recordings.size} rekaman suara",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+
+        tabs()
 
         if (recordings.isEmpty()) {
             Box(
@@ -425,7 +428,7 @@ private fun RecordingListCard(
     onDeleteClick: () -> Unit
 ) {
     val dateLabel = remember(recording.createdAt) {
-        SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(recording.createdAt))
+        historyDate(recording.createdAt)
     }
     val modeLabel = if (SyncMode.fromKey(recording.syncMode) == SyncMode.TAP) "Ketuk" else "${recording.wpmUsed} KPM"
 

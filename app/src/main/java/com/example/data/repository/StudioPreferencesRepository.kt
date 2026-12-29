@@ -25,6 +25,7 @@ data class TeleprompterSettings(
     val countdownEnabled: Boolean = true,
     val syncMode: SyncMode = SyncMode.AUTO,
     val focusDimmingEnabled: Boolean = true,
+    val eyeFocusEnabled: Boolean = true,
     val activeScriptTitle: String = "",
     val activeScriptText: String = ""
 )
@@ -35,6 +36,7 @@ class StudioPreferencesRepository(private val context: Context) {
         val WPM = intPreferencesKey("wpm")
         val FONT_SIZE_SP = intPreferencesKey("font_size_sp")
         val COUNTDOWN_ENABLED = booleanPreferencesKey("countdown_enabled")
+        val EYE_FOCUS = booleanPreferencesKey("eye_focus")
         val SYNC_MODE = stringPreferencesKey("sync_mode")
         val FOCUS_DIMMING = booleanPreferencesKey("focus_dimming")
         val ACTIVE_SCRIPT_TITLE = stringPreferencesKey("active_script_title")
@@ -50,6 +52,7 @@ class StudioPreferencesRepository(private val context: Context) {
             countdownEnabled = prefs[Keys.COUNTDOWN_ENABLED] ?: true,
             syncMode = SyncMode.fromKey(prefs[Keys.SYNC_MODE]),
             focusDimmingEnabled = prefs[Keys.FOCUS_DIMMING] ?: true,
+            eyeFocusEnabled = prefs[Keys.EYE_FOCUS] ?: true,
             activeScriptTitle = prefs[Keys.ACTIVE_SCRIPT_TITLE] ?: "",
             activeScriptText = prefs[Keys.ACTIVE_SCRIPT_TEXT] ?: ""
         )
@@ -100,6 +103,10 @@ class StudioPreferencesRepository(private val context: Context) {
 
     suspend fun updateFontSize(sizeSp: Int) {
         context.studioDataStore.edit { it[Keys.FONT_SIZE_SP] = sizeSp.coerceIn(18, 36) }
+    }
+
+    suspend fun updateEyeFocus(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.EYE_FOCUS] = enabled }
     }
 
     suspend fun updateCountdownEnabled(enabled: Boolean) {
