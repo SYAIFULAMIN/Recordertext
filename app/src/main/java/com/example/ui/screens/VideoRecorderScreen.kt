@@ -43,10 +43,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -65,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -101,6 +104,8 @@ fun VideoRecorderScreen(
     fontSizeSp: Int,
     isEyeFocus: Boolean,
     onEyeFocusChange: (Boolean) -> Unit,
+    isBackCamera: Boolean,
+    onBackCameraChange: (Boolean) -> Unit,
     onCameraReady: (VideoCapture<Recorder>) -> Unit,
     onClose: () -> Unit,
     onSelectPart: (Int) -> Unit,
@@ -122,6 +127,9 @@ fun VideoRecorderScreen(
     }
     var isPlaying by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    val hasBothCameras = remember {
+        listOf(PackageManager.FEATURE_CAMERA, PackageManager.FEATURE_CAMERA_FRONT).all(context.packageManager::hasSystemFeature)
+    }
 
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { if (!isGranted) askPermission.launch(PERMISSIONS) }
@@ -144,8 +152,8 @@ fun VideoRecorderScreen(
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val lens = lensPosition(view, isLandscape)
-    // Saat memilih bagian, naskah tampil utuh supaya bisa dibaca dulu
-    val isFocusing = isEyeFocus && state.phase in setOf(VideoPhase.COUNTDOWN, VideoPhase.RECORDING, VideoPhase.PAUSED)
+    // Saat memilih bagian, naskah tampil utuh supaya bisa dibaca dulu. Kamera belakang tidak merekam mata pembaca
+    val isFocusing = isEyeFocus && !isBackCamera && state.phase in setOf(VideoPhase.COUNTDOWN, VideoPhase.RECORDING, VideoPhase.PAUSED)
 
     val header = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +191,7 @@ fun VideoRecorderScreen(
             }
             isReady -> {
                 if (message != null) Text(message, color = MaterialTheme.colorScheme.error)
-                Row(
+                if (!isBackCamera) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .toggleable(value = isEyeFocus, role = Role.Switch, onValueChange = onEyeFocusChange)
@@ -208,7 +216,16 @@ fun VideoRecorderScreen(
         }
     }
     val camera = @Composable { modifier: Modifier ->
-        if (isGranted) CameraPreview(project.isLandscape, modifier, onCameraReady) { cameraError = it }
+        if (isGranted) Box(modifier, contentAlignment = Alignment.BottomEnd) {
+            CameraPreview(project.isLandscape, isBackCamera, Modifier.fillMaxWidth(), onCameraReady) { cameraError = it }
+            if (isReady && hasBothCameras) IconButton(
+                onClick = { onBackCameraChange(!isBackCamera) },
+                colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.6f), contentColor = Color.White),
+                modifier = Modifier.padding(4.dp)
+            ) {
+                Icon(Icons.Rounded.Cameraswitch, contentDescription = if (isBackCamera) "Pakai kamera depan" else "Pakai kamera belakang")
+            }
+        }
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -235,7 +252,8 @@ fun VideoRecorderScreen(
                 if (lens > 0.5f) script(Modifier.weight(1f))
             }
         } else {
-            var isLarge by remember { mutableStateOf(false) }
+            // Kamera belakang dipakai membidik, jadi gambarnya langsung besar
+            var isLarge by remember(isBackCamera) { mutableStateOf(isBackCamera) }
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!isFocusing) header()
                 if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, lens, isLandscape = false, Modifier.weight(1f))
@@ -383,6 +401,7 @@ private fun PartStrip(parts: List<VideoPart>, state: VideoRecorderState, onSelec
 @Composable
 private fun CameraPreview(
     isLandscape: Boolean,
+    isBack: Boolean,
     modifier: Modifier,
     onReady: (VideoCapture<Recorder>) -> Unit,
     onError: (String?) -> Unit
@@ -394,10 +413,11 @@ private fun CameraPreview(
         PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
     }
     // Diikat ulang setelah layar berputar, supaya arah gambarnya benar
-    LaunchedEffect(owner, orientation) {
+    LaunchedEffect(owner, orientation, isBack) {
         try {
             val provider = ProcessCameraProvider.awaitInstance(context)
-            val selector = listOf(CameraSelector.DEFAULT_FRONT_CAMERA, CameraSelector.DEFAULT_BACK_CAMERA).first(provider::hasCamera)
+            val selector = listOf(CameraSelector.DEFAULT_FRONT_CAMERA, CameraSelector.DEFAULT_BACK_CAMERA)
+                .sortedByDescending { (it == CameraSelector.DEFAULT_BACK_CAMERA) == isBack }.first(provider::hasCamera)
             val ratio = ResolutionSelector.Builder()
                 .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY).build()
             val preview = Preview.Builder().setResolutionSelector(ratio).build()

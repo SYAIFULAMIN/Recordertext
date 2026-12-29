@@ -356,6 +356,8 @@ fun NaraStudioApp(
                                     fontSizeSp = settings.fontSizeSp,
                                     isEyeFocus = settings.eyeFocusEnabled,
                                     onEyeFocusChange = videoViewModel::setEyeFocus,
+                                    isBackCamera = settings.isBackCamera,
+                                    onBackCameraChange = videoViewModel::setBackCamera,
                                     onCameraReady = videoViewModel::onCameraReady,
                                     onClose = videoViewModel::closeRecorder,
                                     onSelectPart = videoViewModel::selectPart,
@@ -373,6 +375,8 @@ fun NaraStudioApp(
                                     onEditPart = videoViewModel::editPart,
                                     onAddPart = videoViewModel::addPart,
                                     onDeletePart = videoViewModel::deletePart,
+                                    noise = settings.videoNoise,
+                                    onNoiseChange = videoViewModel::setVideoNoise,
                                     onExport = videoViewModel::exportProject,
                                     onCancelExport = videoViewModel::cancelExport
                                 )

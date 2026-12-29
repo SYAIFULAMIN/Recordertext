@@ -1,1 +1,1 @@
-NaraStudio sekarang bernama SekaliTake. Rekaman, proyek, dan riwayat video Anda tetap ada. Video baru masuk ke album SekaliTake.
+Baru: rekam video dengan kamera belakang (ketuk ikon putar di gambar kamera) dan redam noise saat video digabung.

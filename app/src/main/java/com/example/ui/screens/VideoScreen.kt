@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -72,6 +73,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.example.audio.NoiseReductionLevel
 import com.example.R
 import com.example.data.local.VideoProjectEntity
 import com.example.data.model.VideoPart
@@ -230,6 +232,8 @@ fun VideoProjectScreen(
     onEditPart: (index: Int, text: String, targetMs: Long) -> Unit,
     onAddPart: (String) -> Unit,
     onDeletePart: (Int) -> Unit,
+    noise: NoiseReductionLevel?,
+    onNoiseChange: (NoiseReductionLevel?) -> Unit,
     onExport: () -> Unit,
     onCancelExport: () -> Unit
 ) {
@@ -312,6 +316,7 @@ fun VideoProjectScreen(
                             Text("Putar berurutan", color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
+                    if (parts.isNotEmpty() && nextPart < 0) NoiseChoice(noise, onNoiseChange)
                     if (parts.isNotEmpty()) {
                         Button(
                             onClick = { if (nextPart >= 0) onRecord(nextPart) else onExport() },
@@ -540,6 +545,22 @@ fun ClipPlayer(parts: List<VideoPart>, start: Int?, isLandscape: Boolean, onDism
                         Icon(Icons.Rounded.SkipNext, contentDescription = "Bagian berikutnya")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoiseChoice(selected: NoiseReductionLevel?, onChange: (NoiseReductionLevel?) -> Unit) {
+    Column {
+        Text(
+            text = "Redam noise: ${selected?.description?.replaceFirstChar { it.lowercase() } ?: "mati, suara apa adanya"}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(null) + NoiseReductionLevel.entries).forEach { level ->
+                FilterChip(selected = level == selected, onClick = { onChange(level) }, label = { Text(level?.label ?: "Mati") })
             }
         }
     }

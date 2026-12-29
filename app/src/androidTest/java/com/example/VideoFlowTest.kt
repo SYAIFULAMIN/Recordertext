@@ -2,22 +2,31 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import com.example.audio.NoiseReductionLevel
 import com.example.data.local.AppDatabase
 import com.example.data.model.PhrasePacer
 import com.example.data.model.SpeechEndDetector
 import com.example.data.model.VideoPart
+import com.example.data.repository.VideoExporter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.nio.ByteBuffer
 
 @SdkSuppress(minSdkVersion = 34)
 @RunWith(AndroidJUnit4::class)
@@ -121,6 +130,56 @@ class VideoFlowTest : ScreenTest() {
     return Triple(if (turned) h else w, if (turned) w else h, n(MediaMetadataRetriever.METADATA_KEY_DURATION).toLong())
   }
 
+  /** Gambar dari kamera, suara diganti nada dan noise yang sudah diketahui besarnya. */
+  private fun withKnownSound(clip: String, sound: File, target: File) {
+    val muxer = MediaMuxer(target.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    val tracks = listOf(clip to "video/", sound.path to "audio/").map { (path, mime) ->
+      val extractor = MediaExtractor().apply { setDataSource(path) }
+      val track = (0 until extractor.trackCount).first { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith(mime) }
+      extractor.selectTrack(track)
+      extractor to muxer.addTrack(extractor.getTrackFormat(track))
+    }
+    muxer.start()
+    val buffer = ByteBuffer.allocate(4_000_000)
+    for ((extractor, track) in tracks) {
+      while (true) {
+        val size = extractor.readSampleData(buffer, 0)
+        if (size < 0) break
+        val flags = if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+        muxer.writeSampleData(track, buffer, MediaCodec.BufferInfo().apply { set(0, size, extractor.sampleTime, flags) })
+        extractor.advance()
+      }
+      extractor.release()
+    }
+    muxer.stop()
+    muxer.release()
+  }
+
+  /** Dua klip digabung: noise turun di keduanya, nada dan panjangnya tetap. */
+  private fun redamNoiseTerukur(clip: String) = runBlocking {
+    val dir = context.cacheDir
+    val tone = 440.0 to 9000.0
+    val clipFile = File(dir, "uji_klip.mp4")
+    withKnownSound(clip, tones(5.0, 600.0, Triple(2.0, 3.0, tone)).toM4a(File(dir, "uji_nada.m4a")), clipFile)
+    val parts = List(2) { VideoPart("x", 5000, clipFile.path, 0, 5000) }
+    suspend fun merge(level: NoiseReductionLevel?): ShortArray {
+      val uri = withContext(Dispatchers.Main) { VideoExporter(context).export(parts, false, "uji noise", level) {} }
+      val file = File(dir, "uji_gabung.mp4")
+      context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+      context.contentResolver.delete(uri, null, null)
+      return file.toSamples()
+    }
+    val before = merge(null)
+    val after = merge(NoiseReductionLevel.MEDIUM)
+    val drops = listOf(0.5 to 1.5, 5.5 to 6.5).map { (a, b) -> before.db(a, b) - after.db(a, b) }
+    val toneDrops = listOf(2.2 to 2.8, 7.2 to 7.8).map { (a, b) -> before.db(a, b) - after.db(a, b) }
+    val summary = "HASIL video noise turun $drops dB, suara turun $toneDrops dB, sampel ${before.size} -> ${after.size}"
+    println(summary)
+    assertTrue(summary, drops.all { it > 12 })
+    assertTrue(summary, toneDrops.all { kotlin.math.abs(it) < 1.5 })
+    assertTrue(summary, kotlin.math.abs(before.size - after.size) < RATE / 10)
+  }
+
   @Test fun rekamPerBagianLaluGabungkan() {
     listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
       .forEach { automation.grantRuntimePermission(context.packageName, it) }
@@ -142,6 +201,11 @@ class VideoFlowTest : ScreenTest() {
       tap("Selesai")
       // Otomatis tersimpan dan pindah ke bagian berikutnya
       waitText("Bagian 2 dari 2")
+      // Bagian kedua memakai kamera belakang: klip dari dua kamera harus tetap bisa digabung
+      tap("Pakai kamera belakang")
+      waitText("Pakai kamera depan")
+      Thread.sleep(2500)
+      shot("v2_belakang_$name")
       shell("input keyevent KEYCODE_VOLUME_UP")
       waitText("Merekam", 15_000)
       shell("input keyevent KEYCODE_VOLUME_DOWN")
@@ -159,6 +223,8 @@ class VideoFlowTest : ScreenTest() {
       Thread.sleep(1500)
       waitText("Rekam ulang", 1_000)
       shot("v4_selesai_$name")
+      tap("Pakai kamera depan")
+      waitText("Titik fokus mata")
       tap("Tutup kamera")
       tap("Putar berurutan")
       waitText("Bagian 1 dari 2")
@@ -173,6 +239,8 @@ class VideoFlowTest : ScreenTest() {
       waitText("Bagian 2 dari 2")
       shot("v5_geser_$name")
       tap("Tutup")
+      tap("Sedang")
+      waitText("Redam noise: cocok")
       tap("Gabungkan jadi satu video")
       waitText("Tersimpan di Galeri", 120_000)
       shot("v6_galeri_$name")
@@ -191,6 +259,7 @@ class VideoFlowTest : ScreenTest() {
       assertEquals(if (landscape) 1920 to 1080 else 1080 to 1920, merged.first to merged.second)
       clips.forEach { assertEquals(landscape, it.first > it.second) }
       assertEquals(parts.sumOf { it.clipMs }, merged.third, 300)
+      if (!landscape) redamNoiseTerukur(parts[0].clipPath!!)
       // Klip yang dibatalkan tidak menumpuk
       assertEquals(2, File(context.filesDir, "video").listFiles()!!.size)
       tap("Hapus proyek video")

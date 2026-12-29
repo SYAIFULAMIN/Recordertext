@@ -20,10 +20,15 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.example.audio.M4aCodec
+import com.example.audio.NoiseAudioProcessor
+import com.example.audio.NoiseProfiler
+import com.example.audio.NoiseReductionLevel
 import com.example.data.model.VideoPart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -45,7 +50,13 @@ fun VideoPart.toMediaItem(): MediaItem = MediaItem.Builder()
 class VideoExporter(private val context: Context) {
 
     /** Harus dipanggil dari main thread, sesuai syarat Transformer. */
-    suspend fun export(parts: List<VideoPart>, isLandscape: Boolean, title: String, onProgress: (Float) -> Unit): Uri {
+    suspend fun export(
+        parts: List<VideoPart>, isLandscape: Boolean, title: String, noise: NoiseReductionLevel?, onProgress: (Float) -> Unit
+    ): Uri {
+        val items = parts.map { part ->
+            val reducer = noise?.let { level -> noiseProfile(File(part.clipPath!!))?.let { NoiseAudioProcessor(it, level) } }
+            EditedMediaItem.Builder(part.toMediaItem()).setEffects(Effects(listOfNotNull(reducer), emptyList())).build()
+        }
         val folder = File(context.cacheDir, "video").apply { mkdirs() }
         val output = File(folder, "SekaliTake_${System.currentTimeMillis()}.mp4")
         val finished = CompletableDeferred<Unit>()
@@ -66,7 +77,7 @@ class VideoExporter(private val context: Context) {
             .build()
         val (width, height) = if (isLandscape) 1920 to 1080 else 1080 to 1920
         val frame = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-        val sequence = EditedMediaItemSequence.Builder(parts.map { EditedMediaItem.Builder(it.toMediaItem()).build() }).build()
+        val sequence = EditedMediaItemSequence.Builder(items).build()
         try {
             transformer.start(
                 Composition.Builder(sequence).setEffects(Effects(emptyList(), listOf(frame))).build(),
@@ -84,6 +95,11 @@ class VideoExporter(private val context: Context) {
             output.delete()
             throw t
         }
+    }
+
+    /** Dipelajari dari klip utuh, karena jeda di ujung yang dipotong justru berisi noise murni. Null bila tidak ada. */
+    private suspend fun noiseProfile(clip: File): FloatArray? = withContext(Dispatchers.Default) {
+        NoiseProfiler().apply { M4aCodec.decode(clip, { ensureActive() }, {}) { feed(it, it.size) } }.buildProfile()
     }
 
     private fun publish(file: File, title: String): Uri {

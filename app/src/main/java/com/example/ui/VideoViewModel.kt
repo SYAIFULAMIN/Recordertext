@@ -11,6 +11,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.NoiseReductionLevel
 import com.example.audio.M4aCodec
 import com.example.audio.TakeSplicer
 import com.example.data.local.AppDatabase
@@ -174,7 +175,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             folder.mkdirs()
             val file = File(folder, "klip_${System.currentTimeMillis()}.mp4")
             val detector = SpeechEndDetector(part.targetMs)
-            val pacer = if (settings.eyeFocusEnabled) PhrasePacer(part.text, part.targetMs, PhrasePacer.paceOf(parts)) else null
+            val isFocusing = settings.eyeFocusEnabled && !settings.isBackCamera
+            val pacer = if (isFocusing) PhrasePacer(part.text, part.targetMs, PhrasePacer.paceOf(parts)) else null
             discardTake = false
             capture.targetRotation = rotation
             _recorder.update { it?.copy(countdown = 0) }
@@ -247,6 +249,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         return (range.first - 250).coerceAtLeast(0) to (range.second + 400).coerceAtMost(durationMs)
     }
 
+    fun setVideoNoise(level: NoiseReductionLevel?) {
+        viewModelScope.launch { preferences.updateVideoNoise(level) }
+    }
+
+    fun setBackCamera(enabled: Boolean) {
+        videoCapture = null // yang lama sudah tidak bisa merekam; diisi lagi setelah kamera baru siap
+        viewModelScope.launch { preferences.updateBackCamera(enabled) }
+    }
+
     fun setEyeFocus(enabled: Boolean) {
         viewModelScope.launch { preferences.updateEyeFocus(enabled) }
     }
@@ -281,7 +292,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         _export.value = VideoExportState(target.id)
         exporting = viewModelScope.launch {
             try {
-                val uri = exporter.export(target.parts, target.isLandscape, target.title) { p ->
+                val uri = exporter.export(target.parts, target.isLandscape, target.title, preferences.settings.first().videoNoise) { p ->
                     _export.update { it?.copy(progress = p) }
                 }
                 _export.value = VideoExportState(target.id, 1f, uri)

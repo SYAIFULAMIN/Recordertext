@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.audio.NoiseReductionLevel
 import com.example.audio.EqPreset
 import com.example.audio.EqSettings
 import com.example.data.model.ScriptTimingEngine
@@ -26,6 +27,9 @@ data class TeleprompterSettings(
     val syncMode: SyncMode = SyncMode.AUTO,
     val focusDimmingEnabled: Boolean = true,
     val eyeFocusEnabled: Boolean = true,
+    val isBackCamera: Boolean = false,
+    /** Redam noise saat video digabung. Null berarti mati. */
+    val videoNoise: NoiseReductionLevel? = null,
     val activeScriptTitle: String = "",
     val activeScriptText: String = ""
 )
@@ -37,6 +41,8 @@ class StudioPreferencesRepository(private val context: Context) {
         val FONT_SIZE_SP = intPreferencesKey("font_size_sp")
         val COUNTDOWN_ENABLED = booleanPreferencesKey("countdown_enabled")
         val EYE_FOCUS = booleanPreferencesKey("eye_focus")
+        val BACK_CAMERA = booleanPreferencesKey("back_camera")
+        val VIDEO_NOISE = stringPreferencesKey("video_noise")
         val SYNC_MODE = stringPreferencesKey("sync_mode")
         val FOCUS_DIMMING = booleanPreferencesKey("focus_dimming")
         val ACTIVE_SCRIPT_TITLE = stringPreferencesKey("active_script_title")
@@ -53,6 +59,8 @@ class StudioPreferencesRepository(private val context: Context) {
             syncMode = SyncMode.fromKey(prefs[Keys.SYNC_MODE]),
             focusDimmingEnabled = prefs[Keys.FOCUS_DIMMING] ?: true,
             eyeFocusEnabled = prefs[Keys.EYE_FOCUS] ?: true,
+            isBackCamera = prefs[Keys.BACK_CAMERA] ?: false,
+            videoNoise = NoiseReductionLevel.entries.find { it.name == prefs[Keys.VIDEO_NOISE] },
             activeScriptTitle = prefs[Keys.ACTIVE_SCRIPT_TITLE] ?: "",
             activeScriptText = prefs[Keys.ACTIVE_SCRIPT_TEXT] ?: ""
         )
@@ -103,6 +111,14 @@ class StudioPreferencesRepository(private val context: Context) {
 
     suspend fun updateFontSize(sizeSp: Int) {
         context.studioDataStore.edit { it[Keys.FONT_SIZE_SP] = sizeSp.coerceIn(18, 36) }
+    }
+
+    suspend fun updateVideoNoise(level: NoiseReductionLevel?) {
+        context.studioDataStore.edit { it[Keys.VIDEO_NOISE] = level?.name.orEmpty() }
+    }
+
+    suspend fun updateBackCamera(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.BACK_CAMERA] = enabled }
     }
 
     suspend fun updateEyeFocus(enabled: Boolean) {
