@@ -14,7 +14,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.example.audio.NoiseReductionLevel
 import com.example.data.local.AppDatabase
-import com.example.data.model.PhrasePacer
 import com.example.data.model.SpeechEndDetector
 import com.example.data.model.Tone
 import com.example.data.model.VideoPart
@@ -58,8 +57,6 @@ class VideoFlowTest : ScreenTest() {
     assertEquals(Tone.strip(script), Tone.strip(marked))
     assertEquals("◆satu dua,\n\ntiga", Tone.set("satu dua,\n\ntiga", 0, Tone.STRESS))
     assertEquals("satu dua", Tone.set("satu ↗dua", 1, null))
-    // Tanda tidak boleh mengubah pembagian frasa, karena penghitung waktunya memakai naskah tanpa tanda otomatis
-    assertEquals(PhrasePacer.split(Tone.strip(script)), PhrasePacer.split(marked).map(Tone::strip))
   }
 
   @Test fun berhentiSetelahSelesaiBicara() {
@@ -70,31 +67,6 @@ class VideoFlowTest : ScreenTest() {
     assertEquals(11_000L, stopsAt(10_000, 0.01f, 500L..6_000L, 8_000L..10_000L)!!.toLong(), 100)
     // Belum bicara sama sekali
     assertNull(stopsAt(5_000, 0.01f))
-  }
-
-  /** Pembaca mengucapkan tiap frasa selama [readMs] sejak frasa itu muncul, lalu diam. Hasil: waktu berhenti. */
-  private fun focusStopsAt(readMs: Long, breathMs: Long = 0): Long? {
-    val text = "Kamu buka video, lalu HP mengirim permintaan lewat sinyal. Dari menara, permintaanmu lari ke pusat operator."
-    val detector = SpeechEndDetector(7_000)
-    val pacer = PhrasePacer(text, 7_000)
-    var shown = -1
-    var since = 0L
-    return (0L..60_000L step 50).firstOrNull { t ->
-      if (pacer.index != shown) { shown = pacer.index; since = t }
-      val level = if (t - since in (300 + breathMs)..(300 + breathMs + readMs)) 0.3f else 0.01f
-      val finished = detector.isFinished(t, level)
-      pacer.advance(t, detector.isSpeaking(t))
-      finished && pacer.isDone
-    }?.also { assertEquals(pacer.phrases.lastIndex, shown) }
-  }
-
-  @Test fun titikFokusMengikutiPembaca() {
-    val text = "Satu dua tiga empat lima enam, tujuh. Delapan"
-    assertEquals(text, PhrasePacer.split(text).joinToString(" "))
-    assertTrue(PhrasePacer.split(text).all { it.length <= 20 })
-    // Pembaca cepat menunggu teks, pembaca lambat bernapas: keduanya selesai sampai frasa terakhir
-    assertTrue(focusStopsAt(600)!! in 7_000L..16_000L)
-    assertTrue(focusStopsAt(1_500, breathMs = 1_500)!! in 12_000L..30_000L)
   }
 
   private fun assertEquals(expected: Long, actual: Long, delta: Long) =
@@ -121,7 +93,7 @@ class VideoFlowTest : ScreenTest() {
     val fields = ArrayList<AccessibilityNodeInfo>()
     fun collect(n: AccessibilityNodeInfo?) { n ?: return; if (n.isEditable) fields.add(n); for (i in 0 until n.childCount) collect(n.getChild(i)) }
     collect(automation.rootInActiveWindow)
-    listOf(title, "Kamu buka video, lalu HP mengirim permintaan lewat sinyal.\n\nDari menara, permintaanmu lari ke pusat operator.")
+    listOf(title, "Kamu buka video, lalu HP mengirim permintaan lewat sinyal.\n\nDari menara, permintaanmu lari ke pusat operator. Di sana, datamu harus lewat sebuah gerbang sebelum boleh keluar ke internet.")
       .forEachIndexed { i, text ->
         fields[i].performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
           putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -248,6 +220,14 @@ class VideoFlowTest : ScreenTest() {
       shot("v4_selesai_$name")
       tap("Pakai kamera depan")
       waitText("Titik fokus mata")
+      Thread.sleep(2500)
+      // Di mode fokus, naskah 10 detik harus tampil utuh dari kata pertama sampai terakhir
+      tap("Rekam ulang")
+      waitText("Merekam", 15_000)
+      assertTrue(waitText("Dari menara").text.toString().contains("internet."))
+      shot("v4_fokus_$name")
+      tap("Ulangi")
+      waitText("Rekam ulang")
       tap("Tutup kamera")
       tap("Putar berurutan")
       waitText("Bagian 1 dari 2")
