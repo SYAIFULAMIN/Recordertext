@@ -3,6 +3,8 @@ package com.example.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,10 +29,15 @@ fun AboutRow() {
     if (!isOpen) return
     AlertDialog(
         onDismissRequest = { isOpen = false },
-        title = { Text("NaraStudio") },
+        title = { Text("SekaliTake") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Rekam suara dan video sambil membaca naskah.")
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Salah satu kalimat? Ulang bagian itu saja.", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "SekaliTake lahir dari keresahan saya saat membuat konten hanya dengan HP. Salah satu kalimat berarti " +
+                        "mengulang dari awal, suara sekitar ikut masuk, dan mata terlihat membaca naskah. Jadi saya membuat " +
+                        "studio kecil yang muat di saku."
+                )
                 Column {
                     Text("Dibuat oleh", style = MaterialTheme.typography.bodySmall)
                     Text("Syaiful Amin", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)

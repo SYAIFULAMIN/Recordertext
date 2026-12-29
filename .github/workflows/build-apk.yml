@@ -51,12 +51,12 @@ jobs:
         run: bash gradlew :app:assembleDebug --stacktrace
 
       # 6. Beri nama file yang jelas
-      - run: cp app/build/outputs/apk/debug/app-debug.apk NaraStudio.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk SekaliTake.apk
 
       # 7. Sediakan untuk diunduh. archive: false = langsung .apk, tidak dibungkus ZIP
       - uses: actions/upload-artifact@v7
         with:
-          path: NaraStudio.apk
+          path: SekaliTake.apk
           archive: false
 
       # 8. Terbitkan sebagai rilis, supaya aplikasi di HP bisa menemukan versi baru.
@@ -73,9 +73,9 @@ jobs:
           else
             # versi.json dibaca aplikasi untuk tahu ada versi baru dan memastikan unduhannya utuh
             jq -n --arg version "$VERSI" --rawfile notes CATATAN_RILIS.md \
-              --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSI/NaraStudio.apk" \
-              --argjson size "$(stat -c %s NaraStudio.apk)" --arg sha256 "$(sha256sum NaraStudio.apk | cut -d' ' -f1)" \
+              --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSI/SekaliTake.apk" \
+              --argjson size "$(stat -c %s SekaliTake.apk)" --arg sha256 "$(sha256sum SekaliTake.apk | cut -d' ' -f1)" \
               '$ARGS.named' > versi.json
-            gh release create "v$VERSI" NaraStudio.apk versi.json --target "$GITHUB_SHA" \
-              --title "NaraStudio $VERSI" --notes-file CATATAN_RILIS.md
+            gh release create "v$VERSI" SekaliTake.apk versi.json --target "$GITHUB_SHA" \
+              --title "SekaliTake $VERSI" --notes-file CATATAN_RILIS.md
           fi

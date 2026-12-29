@@ -1,1 +1,1 @@
-Baru: titik fokus mata saat merekam video, tombol volume untuk merekam, geser antar bagian saat memutar, dan riwayat video.
+NaraStudio sekarang bernama SekaliTake. Rekaman, proyek, dan riwayat video Anda tetap ada. Video baru masuk ke album SekaliTake.

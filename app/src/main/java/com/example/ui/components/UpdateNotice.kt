@@ -79,7 +79,7 @@ fun VersionRow(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "NaraStudio ${BuildConfig.VERSION_NAME}",
+                text = "SekaliTake ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )

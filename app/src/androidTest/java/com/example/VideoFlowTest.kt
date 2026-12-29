@@ -201,6 +201,12 @@ class VideoFlowTest : ScreenTest() {
       Thread.sleep(500)
       assertEquals(0, File(context.filesDir, "video").listFiles()!!.size)
     }
+    // Video dari sebelum aplikasi berganti nama
+    context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, android.content.ContentValues().apply {
+      put(MediaStore.Video.Media.DISPLAY_NAME, "video lama.mp4")
+      put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/NaraStudio")
+    })!!.let { uri -> context.contentResolver.openOutputStream(uri)!!.use { it.write(ByteArray(64)) } }
     // Proyek sudah dihapus, tetapi video jadinya tetap ada di riwayat
     tap("Riwayat")
     waitText("Rekaman suara")
@@ -208,6 +214,7 @@ class VideoFlowTest : ScreenTest() {
     tap("Video jadi")
     waitText("lanskap")
     waitText("potret")
+    waitText("video lama")
     shot("v8_riwayat_video")
   }
 }

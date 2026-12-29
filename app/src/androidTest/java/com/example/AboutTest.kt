@@ -14,9 +14,10 @@ class AboutTest : ScreenTest() {
     tap("Pengaturan teleprompter")
     waitText("Tempo")
     repeat(4) { shell("input swipe 540 1900 540 700 300") }
-    waitText("NaraStudio ${BuildConfig.VERSION_NAME}")
+    waitText("SekaliTake ${BuildConfig.VERSION_NAME}")
     shot("t1_pengaturan")
     tap("Tentang aplikasi")
+    waitText("SekaliTake lahir")
     waitText("Syaiful Amin")
     shot("t2_tentang")
     tap("Tutup")

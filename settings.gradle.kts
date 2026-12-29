@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "NaraStudio"
+rootProject.name = "SekaliTake"
 
 include(":app")

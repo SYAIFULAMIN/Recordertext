@@ -28,7 +28,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-private const val GALLERY_FOLDER = "Movies/NaraStudio"
+private const val GALLERY_FOLDER = "Movies/SekaliTake"
+
+/** Nama album sebelum aplikasi berganti nama. Videonya tetap harus muncul di riwayat. */
+private const val OLD_GALLERY_FOLDER = "Movies/NaraStudio"
 
 fun VideoPart.toMediaItem(): MediaItem = MediaItem.Builder()
     .setUri(Uri.fromFile(File(clipPath!!)))
@@ -44,7 +47,7 @@ class VideoExporter(private val context: Context) {
     /** Harus dipanggil dari main thread, sesuai syarat Transformer. */
     suspend fun export(parts: List<VideoPart>, isLandscape: Boolean, title: String, onProgress: (Float) -> Unit): Uri {
         val folder = File(context.cacheDir, "video").apply { mkdirs() }
-        val output = File(folder, "NaraStudio_${System.currentTimeMillis()}.mp4")
+        val output = File(folder, "SekaliTake_${System.currentTimeMillis()}.mp4")
         val finished = CompletableDeferred<Unit>()
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
@@ -120,7 +123,8 @@ fun mergedVideos(context: Context): List<MergedVideo> {
     )
     return context.contentResolver.query(
         MediaStore.Video.Media.EXTERNAL_CONTENT_URI, columns,
-        "${MediaStore.Video.Media.RELATIVE_PATH} = ?", arrayOf("$GALLERY_FOLDER/"), "${MediaStore.Video.Media.DATE_ADDED} DESC"
+        "${MediaStore.Video.Media.RELATIVE_PATH} IN (?, ?)", arrayOf("$GALLERY_FOLDER/", "$OLD_GALLERY_FOLDER/"),
+        "${MediaStore.Video.Media.DATE_ADDED} DESC"
     )?.use { row ->
         List(row.count) {
             row.moveToNext()

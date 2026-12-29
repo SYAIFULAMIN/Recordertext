@@ -438,7 +438,7 @@ private fun SavedVideo(uri: Uri) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = if (uri.authority == "media") "Tersimpan di Galeri, album NaraStudio." else "Video selesai. Bagikan untuk menyimpannya.",
+            text = if (uri.authority == "media") "Tersimpan di Galeri, album SekaliTake." else "Video selesai. Bagikan untuk menyimpannya.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f)

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">NaraStudio</string>
+    <string name="app_name">SekaliTake</string>
 
     <!-- Navigation -->
     <string name="nav_studio">Studio</string>
@@ -7,7 +7,7 @@
     <string name="nav_scripts">Naskah</string>
 
     <!-- Studio Screen -->
-    <string name="studio_title">NaraStudio</string>
+    <string name="studio_title">SekaliTake</string>
     <string name="studio_subtitle_ready">Siap Merekam</string>
     <string name="studio_subtitle_recording">Sedang Merekam</string>
     <string name="studio_subtitle_paused">Rekaman Dijeda</string>
@@ -43,11 +43,11 @@
 
     <!-- Empty Studio -->
     <string name="empty_studio_title">Tempel Naskah Narator Anda</string>
-    <string name="empty_studio_desc">Tempel teks dari clipboard atau tulis naskah baru. NaraStudio akan memecah kalimat dan mengatur tempo agar bacaan Anda pas dengan durasi rekaman.</string>
+    <string name="empty_studio_desc">Tempel teks dari clipboard atau tulis naskah baru. SekaliTake akan memecah kalimat dan mengatur tempo agar bacaan Anda pas dengan durasi rekaman.</string>
 
     <!-- Permission -->
     <string name="permission_mic_title">Izin Mikrofon Diperlukan</string>
-    <string name="permission_mic_desc">NaraStudio membutuhkan akses mikrofon untuk merekam suara narasi Anda secara lokal di perangkat.</string>
+    <string name="permission_mic_desc">SekaliTake membutuhkan akses mikrofon untuk merekam suara narasi Anda secara lokal di perangkat.</string>
     <string name="permission_mic_grant">Izinkan Mikrofon</string>
 
     <!-- Recordings Screen -->

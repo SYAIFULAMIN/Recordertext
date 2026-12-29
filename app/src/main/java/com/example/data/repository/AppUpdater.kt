@@ -41,7 +41,7 @@ class AppUpdater(private val context: Context, private val open: (String) -> Inp
     suspend fun download(release: AppRelease, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         folder.deleteRecursively()
         folder.mkdirs()
-        val file = File(folder, "NaraStudio-${release.version}.apk")
+        val file = File(folder, "SekaliTake-${release.version}.apk")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             open(release.url).use { input ->
@@ -87,7 +87,7 @@ class AppUpdater(private val context: Context, private val open: (String) -> Inp
         val packages = context.packageManager
         val new = packages.getPackageArchiveInfo(file.path, signatureFlag) ?: throw IOException("File update rusak. Coba lagi.")
         val installed = packages.getPackageInfo(context.packageName, signatureFlag)
-        if (new.packageName != context.packageName) throw IOException("File update bukan milik NaraStudio.")
+        if (new.packageName != context.packageName) throw IOException("File update bukan milik SekaliTake.")
         if (versionCode(new) <= versionCode(installed)) throw IOException("Versi di HP sudah sama atau lebih baru.")
         val newKeys = keys(new)
         if (newKeys.isNotEmpty() && newKeys != keys(installed)) {
@@ -143,7 +143,7 @@ class AppUpdater(private val context: Context, private val open: (String) -> Inp
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
-            connection.setRequestProperty("User-Agent", "NaraStudio/${BuildConfig.VERSION_NAME}")
+            connection.setRequestProperty("User-Agent", "SekaliTake/${BuildConfig.VERSION_NAME}")
             val status = connection.responseCode
             if (status == 404) throw FileNotFoundException(url)
             if (status != 200) throw IOException("GitHub sedang tidak bisa dihubungi (kode $status). Coba lagi nanti.")
