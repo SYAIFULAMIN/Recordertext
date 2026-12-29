@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import com.example.ui.components.toneStyles
+import com.example.ui.components.addTones
+import com.example.data.model.TonedText
+import com.example.data.model.Tone
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -78,7 +88,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -104,6 +113,7 @@ fun VideoRecorderScreen(
     fontSizeSp: Int,
     isEyeFocus: Boolean,
     onEyeFocusChange: (Boolean) -> Unit,
+    showTones: Boolean,
     isBackCamera: Boolean,
     onBackCameraChange: (Boolean) -> Unit,
     onCameraReady: (VideoCapture<Recorder>) -> Unit,
@@ -218,6 +228,15 @@ fun VideoRecorderScreen(
     val camera = @Composable { modifier: Modifier ->
         if (isGranted) Box(modifier, contentAlignment = Alignment.BottomEnd) {
             CameraPreview(project.isLandscape, isBackCamera, Modifier.fillMaxWidth(), onCameraReady) { cameraError = it }
+            if (state.phase == VideoPhase.COUNTDOWN) AnimatedContent(
+                targetState = state.countdown,
+                transitionSpec = { scaleIn(initialScale = 1.6f) + fadeIn() togetherWith fadeOut() },
+                contentAlignment = Alignment.Center,
+                label = "hitung mundur",
+                modifier = Modifier.align(Alignment.Center)
+            ) { second ->
+                if (second > 0) Text("$second", color = Color.White, style = MaterialTheme.typography.displayLarge.copy(shadow = Shadow(blurRadius = 24f)))
+            }
             if (isReady && hasBothCameras) IconButton(
                 onClick = { onBackCameraChange(!isBackCamera) },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.6f), contentColor = Color.White),
@@ -233,8 +252,8 @@ fun VideoRecorderScreen(
             val script = @Composable { modifier: Modifier ->
                 Column(modifier = modifier) {
                     if (!isFocusing) header()
-                    if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, lens, isLandscape = true, Modifier.weight(1f))
-                    else Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+                    if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, showTones, lens, isLandscape = true, Modifier.weight(1f))
+                    else Teleprompter(part, state, fontSizeSp, showTones, Modifier.weight(1f))
                     if (isFocusing) header()
                     PartStrip(parts, state, onSelectPart)
                 }
@@ -256,8 +275,8 @@ fun VideoRecorderScreen(
             var isLarge by remember(isBackCamera) { mutableStateOf(isBackCamera) }
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!isFocusing) header()
-                if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, lens, isLandscape = false, Modifier.weight(1f))
-                else Teleprompter(part, state, fontSizeSp, Modifier.weight(1f))
+                if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, showTones, lens, isLandscape = false, Modifier.weight(1f))
+                else Teleprompter(part, state, fontSizeSp, showTones, Modifier.weight(1f))
                 if (isFocusing) header()
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                     camera(
@@ -315,22 +334,36 @@ private fun VolumeKeys(isEnabled: Boolean, onPress: (isUp: Boolean) -> Unit) {
 
 /** Beberapa kata saja di satu tempat tetap dekat lensa, supaya mata tidak terlihat mengikuti baris. */
 @Composable
-private fun FocusPrompt(part: VideoPart, index: Int, fontSizeSp: Int, lens: Float, isLandscape: Boolean, modifier: Modifier) {
-    val phrases = remember(part.text) { PhrasePacer.split(part.text) }
+private fun FocusPrompt(
+    part: VideoPart, index: Int, fontSizeSp: Int, showTones: Boolean, lens: Float, isLandscape: Boolean, modifier: Modifier
+) {
+    // Ditandai sebelum dipecah, karena naik atau turunnya bergantung pada awal kalimat
+    val phrases = remember(part.text, showTones) {
+        PhrasePacer.split(if (showTones) Tone.mark(part.text) else Tone.strip(part.text)).map(::TonedText)
+    }
+    val toneStyles = toneStyles()
+    val phrase = { i: Int ->
+        buildAnnotatedString {
+            phrases.getOrNull(i)?.let {
+                append(it.text)
+                addTones(it, toneStyles, alpha = if (i == index) 1f else 0.7f)
+            }
+        }
+    }
     val bias = lens * 2 - 1
     val align = if (bias < -0.4f) TextAlign.Start else if (bias > 0.4f) TextAlign.End else TextAlign.Center
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = BiasAlignment(bias, if (isLandscape) 0f else -1f)) {
         Column(horizontalAlignment = BiasAlignment.Horizontal(bias), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
             Text(
-                text = phrases.getOrElse(index) { "" },
+                text = phrase(index),
                 fontSize = (fontSizeSp * 1.25f).sp,
                 lineHeight = (fontSizeSp * 1.5f).sp,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = align
             )
             Text(
-                text = phrases.getOrElse(index + 1) { "" },
+                text = phrase(index + 1),
                 fontSize = fontSizeSp.sp,
                 lineHeight = (fontSizeSp * 1.25f).sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -341,10 +374,12 @@ private fun FocusPrompt(part: VideoPart, index: Int, fontSizeSp: Int, lens: Floa
 }
 
 @Composable
-private fun Teleprompter(part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, modifier: Modifier) {
+private fun Teleprompter(part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, showTones: Boolean, modifier: Modifier) {
     val scroll = rememberScrollState()
     var layout by remember(part.text) { mutableStateOf<TextLayoutResult?>(null) }
-    val words = remember(part.text) { Regex("\\S+").findAll(part.text).toList() }
+    val toned = remember(part.text, showTones) { TonedText.of(part.text, showTones) }
+    val toneStyles = toneStyles()
+    val words = remember(toned) { Regex("\\S+").findAll(toned.text).toList() }
     val isRunning = state.phase == VideoPhase.RECORDING || state.phase == VideoPhase.PAUSED
     val word = (state.elapsedMs * words.size / part.targetMs).toInt().coerceIn(0, words.lastIndex)
     val from = if (isRunning) words[word].range.first else 0
@@ -359,9 +394,10 @@ private fun Teleprompter(part: VideoPart, state: VideoRecorderState, fontSizeSp:
     val current = SpanStyle(color = MaterialTheme.colorScheme.secondary)
     Text(
         text = buildAnnotatedString {
-            withStyle(passed) { append(part.text.substring(0, from)) }
-            withStyle(current) { append(part.text.substring(from, until)) }
-            append(part.text.substring(until))
+            append(toned.text)
+            addStyle(passed, 0, from)
+            addStyle(current, from, until)
+            addTones(toned, toneStyles, from)
         },
         fontSize = (fontSizeSp * 1.25f).sp,
         lineHeight = (fontSizeSp * 1.75f).sp,

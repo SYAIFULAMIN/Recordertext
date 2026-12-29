@@ -55,6 +55,8 @@ fun TeleprompterSettingsSheet(
     onSyncModeChange: (SyncMode) -> Unit,
     onCountdownChange: (Boolean) -> Unit,
     onFocusDimmingChange: (Boolean) -> Unit,
+    onToneMarksChange: (Boolean) -> Unit,
+    onLightThemeChange: (Boolean) -> Unit,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
     onUpdateApp: () -> Unit,
@@ -330,6 +332,38 @@ fun TeleprompterSettingsSheet(
                     colors = visibleSwitchColors(),
                     modifier = Modifier.testTag("focus_dimming_switch")
                 )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Penanda Nada", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = "↗\uFE0E naik, ↘\uFE0E turun, ‖ jeda, garis bawah untuk kata yang ditekan",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = settings.toneMarksEnabled, onCheckedChange = onToneMarksChange, colors = visibleSwitchColors())
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Tampilan",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                listOf("Gelap" to false, "Terang" to true).forEach { (label, isLight) ->
+                    FilterChip(
+                        selected = settings.isLightTheme == isLight,
+                        onClick = { onLightThemeChange(isLight) },
+                        label = { Text(label) }
+                    )
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

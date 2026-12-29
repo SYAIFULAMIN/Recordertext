@@ -1,5 +1,13 @@
 package com.example
 
+import kotlinx.coroutines.flow.map
+import com.example.data.repository.StudioPreferencesRepository
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.graphics.Color
@@ -86,12 +94,15 @@ private enum class StudioDestination(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        val isLightTheme = StudioPreferencesRepository(applicationContext).settings.map { it.isLightTheme }
         setContent {
-            NaraStudioTheme {
+            // Menunggu pilihan tersimpan dibaca, supaya layar tidak berkedip gelap lalu terang
+            val isLight = isLightTheme.collectAsStateWithLifecycle(null).value ?: return@setContent
+            LaunchedEffect(isLight) {
+                val bars = if (isLight) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(bars, bars)
+            }
+            NaraStudioTheme(isLight) {
                 NaraStudioApp()
             }
         }
@@ -252,8 +263,13 @@ fun NaraStudioApp(
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f)) {
-                    when (currentDestination) {
+                AnimatedContent(
+                    targetState = currentDestination,
+                    transitionSpec = { fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 40 } togetherWith fadeOut(tween(90)) },
+                    label = "tab",
+                    modifier = Modifier.weight(1f)
+                ) { destination ->
+                    when (destination) {
                         StudioDestination.STUDIO -> {
                             StudioScreen(
                                 studioState = studioState,
@@ -270,6 +286,8 @@ fun NaraStudioApp(
                                 onUpdateSyncMode = viewModel::updateSyncMode,
                                 onUpdateCountdown = viewModel::updateCountdownEnabled,
                                 onUpdateFocusDimming = viewModel::updateFocusDimming,
+                                onUpdateToneMarks = viewModel::updateToneMarks,
+                                onUpdateLightTheme = viewModel::updateLightTheme,
                                 onStartRecording = viewModel::onStartRecordingClicked,
                                 onPauseRecording = viewModel::pauseRecording,
                                 onResumeRecording = viewModel::resumeRecording,
@@ -348,7 +366,8 @@ fun NaraStudioApp(
                                     studioTitle = settings.activeScriptTitle,
                                     studioScript = settings.activeScriptText,
                                     onOpen = videoViewModel::openProject,
-                                    onCreate = videoViewModel::createProject
+                                    onCreate = videoViewModel::createProject,
+                                    onDelete = videoViewModel::deleteProject
                                 )
                                 recorder != null -> VideoRecorderScreen(
                                     project = project,
@@ -357,6 +376,7 @@ fun NaraStudioApp(
                                     isEyeFocus = settings.eyeFocusEnabled,
                                     onEyeFocusChange = videoViewModel::setEyeFocus,
                                     isBackCamera = settings.isBackCamera,
+                                    showTones = settings.toneMarksEnabled,
                                     onBackCameraChange = videoViewModel::setBackCamera,
                                     onCameraReady = videoViewModel::onCameraReady,
                                     onClose = videoViewModel::closeRecorder,

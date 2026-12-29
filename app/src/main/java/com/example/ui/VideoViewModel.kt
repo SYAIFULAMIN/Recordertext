@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.model.Tone
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.RequiresPermission
@@ -84,7 +85,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val parts = VideoPart.split(script, preferences.settings.first().wpm)
             if (parts.isEmpty()) return@launch
-            val name = title.trim().ifEmpty { parts[0].text.split(" ").take(5).joinToString(" ") }
+            val name = title.trim().ifEmpty { Tone.strip(parts[0].text).split(" ").take(5).joinToString(" ") }
             openId.value = dao.insertVideoProject(
                 VideoProjectEntity(title = name, isLandscape = isLandscape, partsJson = VideoPart.encode(parts))
             )

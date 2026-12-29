@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.narastudio.vkqrtx"
     minSdk = 24
     targetSdk = 37
-    versionCode = 9
-    versionName = "1.8"
+    versionCode = 10
+    versionName = "1.9"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -107,6 +107,7 @@ dependencies {
   implementation(libs.androidx.media3.effect)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.transformer)
+  implementation(libs.androidx.media3.ui)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.model.Tone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
@@ -90,7 +90,7 @@ fun ScriptsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.scripts_title),
                         style = MaterialTheme.typography.headlineMedium,
@@ -133,12 +133,6 @@ fun ScriptsScreen(
                         },
                         modifier = Modifier.testTag("scripts_add_new_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
                         Text("Baru")
                     }
                 }
@@ -322,7 +316,7 @@ private fun ScriptLibraryCard(
             }
 
             Text(
-                text = script.content.replace("\n", " "),
+                text = Tone.strip(script.content).replace("\n", " "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 3,

@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.model.Tone
 import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
@@ -188,6 +189,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSyncMode(mode: SyncMode) {
         viewModelScope.launch { prefsRepo.updateSyncMode(mode) }
+    }
+
+    fun updateToneMarks(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.updateToneMarks(enabled) }
+    }
+
+    fun updateLightTheme(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.updateLightTheme(enabled) }
     }
 
     fun updateFocusDimming(enabled: Boolean) {
@@ -436,8 +445,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 filePath = savedFile.absolutePath,
                 durationMs = finalElapsedMs,
                 createdAt = System.currentTimeMillis(),
-                scriptText = pref.activeScriptText,
-                timedSegmentsJson = ScriptTimingEngine.serializeSegments(finalizedSegments),
+                scriptText = Tone.strip(pref.activeScriptText),
+                timedSegmentsJson = ScriptTimingEngine.serializeSegments(finalizedSegments.map { it.copy(text = Tone.strip(it.text)) }),
                 wpmUsed = pref.wpm,
                 syncMode = pref.syncMode.storageKey,
                 wordCount = ScriptTimingEngine.countWords(pref.activeScriptText),

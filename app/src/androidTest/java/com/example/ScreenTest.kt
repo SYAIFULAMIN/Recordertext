@@ -47,6 +47,20 @@ abstract class ScreenTest {
     throw AssertionError("Tidak bisa diketuk: $text")
   }
 
+  private fun bounds(node: AccessibilityNodeInfo) = android.graphics.Rect().also(node::getBoundsInScreen)
+
+  /** Mengetuk kata pertama dari sebuah teks. */
+  protected fun touchStart(text: String) = bounds(waitText(text)).let { shell("input tap ${it.left + 30} ${it.top + 40}") }
+
+  protected fun swipeLeft(text: String) = bounds(waitText(text)).let { shell("input swipe 900 ${it.centerY()} 100 ${it.centerY()} 250") }
+
+  /** Tombol "Hapus" di dialog, bukan judulnya. */
+  protected fun confirmDelete() {
+    waitNode("tombol hapus") { it.isClickable && find(it) { n -> n.text?.toString() == "Hapus" } != null }
+      .performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    Thread.sleep(1000)
+  }
+
   protected fun shot(name: String) {
     Thread.sleep(700)
     shell("screencap -p /data/local/tmp/nara_$name.png")

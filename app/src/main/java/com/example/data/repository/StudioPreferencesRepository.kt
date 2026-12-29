@@ -28,6 +28,8 @@ data class TeleprompterSettings(
     val focusDimmingEnabled: Boolean = true,
     val eyeFocusEnabled: Boolean = true,
     val isBackCamera: Boolean = false,
+    val toneMarksEnabled: Boolean = true,
+    val isLightTheme: Boolean = false,
     /** Redam noise saat video digabung. Null berarti mati. */
     val videoNoise: NoiseReductionLevel? = null,
     val activeScriptTitle: String = "",
@@ -42,6 +44,8 @@ class StudioPreferencesRepository(private val context: Context) {
         val COUNTDOWN_ENABLED = booleanPreferencesKey("countdown_enabled")
         val EYE_FOCUS = booleanPreferencesKey("eye_focus")
         val BACK_CAMERA = booleanPreferencesKey("back_camera")
+        val TONE_MARKS = booleanPreferencesKey("tone_marks")
+        val LIGHT_THEME = booleanPreferencesKey("light_theme")
         val VIDEO_NOISE = stringPreferencesKey("video_noise")
         val SYNC_MODE = stringPreferencesKey("sync_mode")
         val FOCUS_DIMMING = booleanPreferencesKey("focus_dimming")
@@ -60,6 +64,8 @@ class StudioPreferencesRepository(private val context: Context) {
             focusDimmingEnabled = prefs[Keys.FOCUS_DIMMING] ?: true,
             eyeFocusEnabled = prefs[Keys.EYE_FOCUS] ?: true,
             isBackCamera = prefs[Keys.BACK_CAMERA] ?: false,
+            toneMarksEnabled = prefs[Keys.TONE_MARKS] ?: true,
+            isLightTheme = prefs[Keys.LIGHT_THEME] ?: false,
             videoNoise = NoiseReductionLevel.entries.find { it.name == prefs[Keys.VIDEO_NOISE] },
             activeScriptTitle = prefs[Keys.ACTIVE_SCRIPT_TITLE] ?: "",
             activeScriptText = prefs[Keys.ACTIVE_SCRIPT_TEXT] ?: ""
@@ -115,6 +121,14 @@ class StudioPreferencesRepository(private val context: Context) {
 
     suspend fun updateVideoNoise(level: NoiseReductionLevel?) {
         context.studioDataStore.edit { it[Keys.VIDEO_NOISE] = level?.name.orEmpty() }
+    }
+
+    suspend fun updateToneMarks(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.TONE_MARKS] = enabled }
+    }
+
+    suspend fun updateLightTheme(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.LIGHT_THEME] = enabled }
     }
 
     suspend fun updateBackCamera(enabled: Boolean) {

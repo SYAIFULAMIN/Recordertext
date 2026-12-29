@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.toneStyles
+import com.example.ui.components.addTones
+import com.example.data.model.TonedText
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,6 +125,8 @@ fun StudioScreen(
     onUpdateSyncMode: (SyncMode) -> Unit,
     onUpdateCountdown: (Boolean) -> Unit,
     onUpdateFocusDimming: (Boolean) -> Unit,
+    onUpdateToneMarks: (Boolean) -> Unit,
+    onUpdateLightTheme: (Boolean) -> Unit,
     onStartRecording: () -> Unit,
     onPauseRecording: () -> Unit,
     onResumeRecording: () -> Unit,
@@ -299,6 +304,7 @@ fun StudioScreen(
                         syncMode = settings.syncMode,
                         fontSizeSp = settings.fontSizeSp,
                         focusDimmingEnabled = settings.focusDimmingEnabled,
+                        showTones = settings.toneMarksEnabled,
                         onSegmentTap = { idx ->
                             if (isRecordingOrPaused) {
                                 onJumpToSegment(idx)
@@ -378,6 +384,8 @@ fun StudioScreen(
             onSyncModeChange = onUpdateSyncMode,
             onCountdownChange = onUpdateCountdown,
             onFocusDimmingChange = onUpdateFocusDimming,
+            onToneMarksChange = onUpdateToneMarks,
+            onLightThemeChange = onUpdateLightTheme,
             updateState = updateState,
             onCheckUpdate = onCheckUpdate,
             onUpdateApp = onUpdateApp,
@@ -744,6 +752,7 @@ private fun SynchronizedTeleprompterStage(
     syncMode: SyncMode,
     fontSizeSp: Int,
     focusDimmingEnabled: Boolean,
+    showTones: Boolean,
     onSegmentTap: (Int) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -785,6 +794,7 @@ private fun SynchronizedTeleprompterStage(
                     progress = if (isActive) activeProgress else if (isCompleted) 1f else 0f,
                     fontSizeSp = fontSizeSp,
                     dimInactive = focusDimmingEnabled && isLive,
+                    showTones = showTones,
                     onClick = { onSegmentTap(index) }
                 )
             }
@@ -829,6 +839,7 @@ private fun TeleprompterSegmentCard(
     progress: Float,
     fontSizeSp: Int,
     dimInactive: Boolean,
+    showTones: Boolean,
     onClick: () -> Unit
 ) {
     val containerColor by animateColorAsState(
@@ -861,9 +872,11 @@ private fun TeleprompterSegmentCard(
     val cueHighlightColor = MaterialTheme.colorScheme.secondary
 
     // Karaoke-style word sweep during AUTO recording mode so narrator stays perfectly on tempo
-    val styledText = remember(segment.text, isActive, progress, syncMode, primaryTextColor, cueHighlightColor, textAlpha) {
+    val toned = remember(segment.text, showTones) { TonedText.of(segment.text, showTones) }
+    val toneStyles = toneStyles()
+    val styledText = remember(toned, toneStyles, isActive, progress, syncMode, primaryTextColor, cueHighlightColor, textAlpha) {
         if (isActive && syncMode == SyncMode.AUTO) {
-            val words = segment.text.split(" ")
+            val words = toned.text.split(" ")
             val spokenCount = (words.size * progress).toInt().coerceIn(0, words.size)
             buildAnnotatedString {
                 words.forEachIndexed { wIdx, word ->
@@ -886,6 +899,7 @@ private fun TeleprompterSegmentCard(
                         if (wIdx < words.lastIndex) append(" ")
                     }
                 }
+                addTones(toned, toneStyles, from = words.take(spokenCount).sumOf { it.length + 1 })
             }
         } else {
             buildAnnotatedString {
@@ -895,8 +909,9 @@ private fun TeleprompterSegmentCard(
                         fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
                     )
                 ) {
-                    append(segment.text)
+                    append(toned.text)
                 }
+                addTones(toned, toneStyles, alpha = textAlpha)
             }
         }
     }

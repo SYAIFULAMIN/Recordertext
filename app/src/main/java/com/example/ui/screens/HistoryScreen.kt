@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ConfirmDelete
+import com.example.ui.components.SwipeToDelete
+import androidx.compose.runtime.mutableStateOf
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -68,10 +71,29 @@ fun HistoryTabs(isVideo: Boolean, onChange: (Boolean) -> Unit) {
 fun VideoHistoryScreen(tabs: @Composable () -> Unit) {
     val context = LocalContext.current
     var visit by remember { mutableIntStateOf(0) }
+    var playing by remember { mutableStateOf<MergedVideo?>(null) }
+    var deleting by remember { mutableStateOf<MergedVideo?>(null) }
     // Video bisa saja dihapus dari Galeri selama aplikasi ditinggalkan
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { visit++ }
     val videos by produceState<List<MergedVideo>?>(null, visit) {
         value = withContext(Dispatchers.IO) { mergedVideos(context) }
+    }
+    playing?.let { video ->
+        VideoPlayer(video.uri, video.title, onDismiss = { playing = null }, onDelete = {
+            playing = null
+            deleting = video
+        })
+    }
+    deleting?.let { video ->
+        ConfirmDelete(
+            title = "Hapus video ini?",
+            message = "“${video.title}” akan dihapus dari Galeri HP. Klip di proyeknya tetap ada.",
+            onDismiss = { deleting = null }
+        ) {
+            // Gagal berarti berkasnya sudah tidak ada atau bukan lagi milik aplikasi. Daftar dibaca ulang apa pun hasilnya
+            runCatching { context.contentResolver.delete(video.uri, null, null) }
+            visit++
+        }
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(modifier = Modifier.fillMaxSize().widthIn(max = 720.dp)) {
@@ -98,14 +120,18 @@ fun VideoHistoryScreen(tabs: @Composable () -> Unit) {
                 )
             }
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(videos.orEmpty(), key = { it.uri }) { VideoCard(it) }
+                items(videos.orEmpty(), key = { it.uri }) { video ->
+                    SwipeToDelete(onDelete = { deleting = video }, modifier = Modifier.animateItem()) {
+                        VideoCard(video) { playing = video }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun VideoCard(video: MergedVideo) {
+private fun VideoCard(video: MergedVideo, onPlay: () -> Unit) {
     val context = LocalContext.current
     val thumbnail by produceState<Bitmap?>(null, video.uri) {
         value = withContext(Dispatchers.IO) {
@@ -114,7 +140,7 @@ private fun VideoCard(video: MergedVideo) {
         }
     }
     Surface(
-        onClick = { context.open(Intent(Intent.ACTION_VIEW).setDataAndType(video.uri, "video/mp4")) },
+        onClick = onPlay,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()

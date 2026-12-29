@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SwipeToDelete
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -403,14 +404,16 @@ private fun RecordingsListPane(
                     .testTag("recordings_list")
             ) {
                 items(recordings, key = { it.id }) { recording ->
-                    RecordingListCard(
-                        recording = recording,
-                        isSelected = recording.id == selectedId,
-                        onClick = { onCardClick(recording) },
-                        onShareClick = { shareAudioFile(context, recording) },
-                        onRenameClick = { onRenameClick(recording) },
-                        onDeleteClick = { onDeleteClick(recording) }
-                    )
+                    SwipeToDelete(onDelete = { onDeleteClick(recording) }, modifier = Modifier.animateItem()) {
+                        RecordingListCard(
+                            recording = recording,
+                            isSelected = recording.id == selectedId,
+                            onClick = { onCardClick(recording) },
+                            onShareClick = { shareAudioFile(context, recording) },
+                            onRenameClick = { onRenameClick(recording) },
+                            onDeleteClick = { onDeleteClick(recording) }
+                        )
+                    }
                 }
                 item { Spacer(Modifier.height(24.dp)) }
             }

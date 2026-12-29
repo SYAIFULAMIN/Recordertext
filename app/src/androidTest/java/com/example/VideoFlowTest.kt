@@ -16,6 +16,7 @@ import com.example.audio.NoiseReductionLevel
 import com.example.data.local.AppDatabase
 import com.example.data.model.PhrasePacer
 import com.example.data.model.SpeechEndDetector
+import com.example.data.model.Tone
 import com.example.data.model.VideoPart
 import com.example.data.repository.VideoExporter
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,17 @@ class VideoFlowTest : ScreenTest() {
   private fun stopsAt(targetMs: Long, noise: Float, vararg voice: LongRange): Long? {
     val detector = SpeechEndDetector(targetMs)
     return (0L..30_000L step 50).firstOrNull { t -> detector.isFinished(t, if (voice.any { t in it }) 0.3f else noise) }
+  }
+
+  @Test fun tandaNadaOtomatisDanManual() {
+    val script = "Pernah salah ngomong? Kenapa begitu? Di rumah aja? ◆Satu kali, ○selesai."
+    val marked = Tone.mark(script)
+    assertEquals("Pernah salah ↗ngomong? Kenapa ↘begitu? Di rumah ↗aja? ◆Satu ‖kali, ○selesai.", marked)
+    assertEquals(Tone.strip(script), Tone.strip(marked))
+    assertEquals("◆satu dua,\n\ntiga", Tone.set("satu dua,\n\ntiga", 0, Tone.STRESS))
+    assertEquals("satu dua", Tone.set("satu ↗dua", 1, null))
+    // Tanda tidak boleh mengubah pembagian frasa, karena penghitung waktunya memakai naskah tanpa tanda otomatis
+    assertEquals(PhrasePacer.split(Tone.strip(script)), PhrasePacer.split(marked).map(Tone::strip))
   }
 
   @Test fun berhentiSetelahSelesaiBicara() {
@@ -192,6 +204,17 @@ class VideoFlowTest : ScreenTest() {
       val name = if (landscape) "lanskap" else "potret"
       createProject(name, landscape)
       shot("v1_bagian_$name")
+      if (!landscape) {
+        tap("Ubah bagian 1")
+        touchStart("Kamu buka video,‖")
+        waitText("Tanda untuk “Kamu”")
+        tap("Tekan")
+        shot("v1_nada")
+        tap("Simpan")
+        Thread.sleep(500)
+        val marked = runBlocking { dao.observeVideoProjects().first().first { it.title == name } }.parts[0].text
+        assertTrue(marked, marked.startsWith("◆Kamu buka video, lalu"))
+      }
       tap("Rekam bagian 1")
       waitText("Bagian 1 dari 2")
       Thread.sleep(2500)
@@ -262,10 +285,15 @@ class VideoFlowTest : ScreenTest() {
       if (!landscape) redamNoiseTerukur(parts[0].clipPath!!)
       // Klip yang dibatalkan tidak menumpuk
       assertEquals(2, File(context.filesDir, "video").listFiles()!!.size)
-      tap("Hapus proyek video")
+      if (landscape) {
+        shell("input keyevent KEYCODE_BACK")
+        waitText("Geser kartu ke kiri")
+        swipeLeft("lanskap")
+      } else {
+        tap("Hapus proyek video")
+      }
       waitText("Hapus proyek ini?")
-      waitNode("tombol hapus") { it.isClickable && find(it) { n -> n.text?.toString() == "Hapus" } != null }
-        .performAction(AccessibilityNodeInfo.ACTION_CLICK)
+      confirmDelete()
       waitText("Rekam video per bagian")
       Thread.sleep(500)
       assertEquals(0, File(context.filesDir, "video").listFiles()!!.size)
@@ -285,5 +313,17 @@ class VideoFlowTest : ScreenTest() {
     waitText("potret")
     waitText("video lama")
     shot("v8_riwayat_video")
+    tap("potret")
+    waitText("Tutup video")
+    Thread.sleep(2000)
+    shot("v9_putar_dalam_aplikasi")
+    tap("Tutup video")
+    swipeLeft("video lama")
+    waitText("Hapus video ini?")
+    shot("v9_geser_hapus")
+    confirmDelete()
+    automation.clearCache()
+    assertNull(find(automation.rootInActiveWindow) { it.text?.toString() == "video lama" })
+    waitText("potret")
   }
 }

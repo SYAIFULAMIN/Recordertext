@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
+import com.example.ui.components.ConfirmDelete
+import com.example.ui.components.SwipeToDelete
+import com.example.ui.components.ToneEditor
+import com.example.data.model.Tone
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -87,8 +94,10 @@ fun VideoListScreen(
     studioTitle: String,
     studioScript: String,
     onOpen: (Long) -> Unit,
-    onCreate: (title: String, script: String, isLandscape: Boolean) -> Unit
+    onCreate: (title: String, script: String, isLandscape: Boolean) -> Unit,
+    onDelete: (VideoProjectEntity) -> Unit
 ) {
+    var deleting by remember { mutableStateOf<VideoProjectEntity?>(null) }
     var isCreating by rememberSaveable { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(modifier = Modifier.fillMaxSize().widthIn(max = 720.dp)) {
@@ -129,11 +138,24 @@ fun VideoListScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(projects.orEmpty(), key = { it.id }) { project -> ProjectCard(project) { onOpen(project.id) } }
+                    items(projects.orEmpty(), key = { it.id }) { project ->
+                        SwipeToDelete(onDelete = { deleting = project }, modifier = Modifier.animateItem()) {
+                            ProjectCard(project) { onOpen(project.id) }
+                        }
+                    }
+                    item {
+                        Text(
+                            text = "Geser kartu ke kiri untuk menghapus.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
                 }
             }
         }
     }
+    deleting?.let { DeleteProjectDialog(it.title, onDismiss = { deleting = null }) { onDelete(it) } }
     if (isCreating) {
         NewVideoDialog(
             initialTitle = studioTitle,
@@ -303,11 +325,14 @@ fun VideoProjectScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    LinearProgressIndicator(progress = { export.progress }, modifier = Modifier.fillMaxWidth())
+                    val progress by animateFloatAsState(export.progress, label = "gabung")
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = onCancelExport) { Text(stringResource(R.string.action_cancel)) }
                 } else {
                     export?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    export?.uri?.let { SavedVideo(it) }
+                    AnimatedVisibility(
+                        visibleState = remember(export?.uri) { MutableTransitionState(false) }.apply { targetState = export?.uri != null }
+                    ) { export?.uri?.let { SavedVideo(it) } }
                     if (parts.any { it.clipPath != null }) {
                         OutlinedButton(onClick = {
                             playFrom = null
@@ -349,15 +374,7 @@ fun VideoProjectScreen(
             }
         )
     }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Hapus proyek ini?") },
-            text = { Text("Semua klip di dalamnya ikut terhapus. Video yang sudah tersimpan di Galeri tetap ada.") },
-            confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } }
-        )
-    }
+    if (confirmDelete) DeleteProjectDialog(project.title, onDismiss = { confirmDelete = false }, onConfirm = onDelete)
 }
 
 @Composable
@@ -377,7 +394,7 @@ private fun PartRow(number: Int, part: VideoPart, enabled: Boolean, onClick: () 
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = part.text,
+                text = Tone.strip(part.text),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
@@ -419,6 +436,7 @@ private fun PartDialog(part: VideoPart?, onDismiss: () -> Unit, onSave: (String,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (text.isNotBlank()) ToneEditor(text) { text = it }
                 if (part != null) {
                     Text("Target ${target.roundToInt()} detik")
                     Slider(
@@ -524,7 +542,7 @@ fun ClipPlayer(parts: List<VideoPart>, start: Int?, isLandscape: Boolean, onDism
                     )
                 }
                 Text(
-                    text = clips[current].value.text,
+                    text = Tone.strip(clips[current].value.text),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     minLines = 3,
@@ -549,6 +567,14 @@ fun ClipPlayer(parts: List<VideoPart>, start: Int?, isLandscape: Boolean, onDism
         }
     }
 }
+
+@Composable
+private fun DeleteProjectDialog(title: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = ConfirmDelete(
+    title = "Hapus proyek ini?",
+    message = "Semua klip di “$title” ikut terhapus. Video yang sudah tersimpan di Galeri tetap ada.",
+    onDismiss = onDismiss,
+    onConfirm = onConfirm
+)
 
 @Composable
 private fun NoiseChoice(selected: NoiseReductionLevel?, onChange: (NoiseReductionLevel?) -> Unit) {

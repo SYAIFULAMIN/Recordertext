@@ -169,6 +169,7 @@ fun ScriptEditorSheet(
                     .fillMaxWidth()
                     .testTag("script_body_input")
             )
+            if (body.isNotBlank()) ToneEditor(body) { body = it }
 
             // Live word count & estimated timing badge
             Surface(

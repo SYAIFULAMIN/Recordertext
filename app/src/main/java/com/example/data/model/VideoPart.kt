@@ -112,7 +112,7 @@ class PhrasePacer(text: String, targetMs: Long, pace: Float = 1f) {
             val phrases = mutableListOf<String>()
             for (word in text.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
                 val last = phrases.lastOrNull()
-                if (last != null && last.last() !in ".,!?;:" && last.length + 1 + word.length <= MAX_LETTERS) {
+                if (last != null && last.last() !in ".,!?;:" && Tone.strip("$last $word").length <= MAX_LETTERS) {
                     phrases[phrases.lastIndex] = "$last $word"
                 } else {
                     phrases.add(word)
