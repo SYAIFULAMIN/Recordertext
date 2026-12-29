@@ -87,7 +87,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -97,7 +96,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.local.VideoProjectEntity
-import com.example.data.model.PhrasePacer
 import com.example.data.model.VideoPart
 import com.example.ui.VideoPhase
 import com.example.ui.VideoRecorderState
@@ -252,7 +250,7 @@ fun VideoRecorderScreen(
             val script = @Composable { modifier: Modifier ->
                 Column(modifier = modifier) {
                     if (!isFocusing) header()
-                    if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, showTones, lens, isLandscape = true, Modifier.weight(1f))
+                    if (isFocusing) FocusPrompt(part, state, fontSizeSp, showTones, lens, isLandscape = true, Modifier.weight(1f))
                     else Teleprompter(part, state, fontSizeSp, showTones, Modifier.weight(1f))
                     if (isFocusing) header()
                     PartStrip(parts, state, onSelectPart)
@@ -275,7 +273,7 @@ fun VideoRecorderScreen(
             var isLarge by remember(isBackCamera) { mutableStateOf(isBackCamera) }
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!isFocusing) header()
-                if (isFocusing) FocusPrompt(part, state.phrase, fontSizeSp, showTones, lens, isLandscape = false, Modifier.weight(1f))
+                if (isFocusing) FocusPrompt(part, state, fontSizeSp, showTones, lens, isLandscape = false, Modifier.weight(1f))
                 else Teleprompter(part, state, fontSizeSp, showTones, Modifier.weight(1f))
                 if (isFocusing) header()
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
@@ -332,49 +330,28 @@ private fun VolumeKeys(isEnabled: Boolean, onPress: (isUp: Boolean) -> Unit) {
     }
 }
 
-/** Beberapa kata saja di satu tempat tetap dekat lensa, supaya mata tidak terlihat mengikuti baris. */
+/**
+ * Naskah satu bagian tampil utuh dan diam di kolom sempit dekat lensa. Barisnya pendek, jadi mata hampir tidak bergerak
+ * ke samping, dan pembaca memakai temponya sendiri. Hanya bagian yang terlalu panjang yang bergulir.
+ */
 @Composable
 private fun FocusPrompt(
-    part: VideoPart, index: Int, fontSizeSp: Int, showTones: Boolean, lens: Float, isLandscape: Boolean, modifier: Modifier
+    part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, showTones: Boolean, lens: Float, isLandscape: Boolean, modifier: Modifier
 ) {
-    // Ditandai sebelum dipecah, karena naik atau turunnya bergantung pada awal kalimat
-    val phrases = remember(part.text, showTones) {
-        PhrasePacer.split(if (showTones) Tone.mark(part.text) else Tone.strip(part.text)).map(::TonedText)
-    }
-    val toneStyles = toneStyles()
-    val phrase = { i: Int ->
-        buildAnnotatedString {
-            phrases.getOrNull(i)?.let {
-                append(it.text)
-                addTones(it, toneStyles, alpha = if (i == index) 1f else 0.7f)
-            }
-        }
-    }
     val bias = lens * 2 - 1
-    val align = if (bias < -0.4f) TextAlign.Start else if (bias > 0.4f) TextAlign.End else TextAlign.Center
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = BiasAlignment(bias, if (isLandscape) 0f else -1f)) {
-        Column(horizontalAlignment = BiasAlignment.Horizontal(bias), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Layar mendatar pendek, jadi kolomnya lebih lebar supaya naskah 10 detik tetap muat tanpa bergulir
+        Column(modifier = Modifier.widthIn(max = if (isLandscape) 400.dp else 280.dp), horizontalAlignment = BiasAlignment.Horizontal(bias)) {
             Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.secondary, CircleShape))
-            Text(
-                text = phrase(index),
-                fontSize = (fontSizeSp * 1.25f).sp,
-                lineHeight = (fontSizeSp * 1.5f).sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = align
-            )
-            Text(
-                text = phrase(index + 1),
-                fontSize = fontSizeSp.sp,
-                lineHeight = (fontSizeSp * 1.25f).sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = align
-            )
+            Teleprompter(part, state, fontSizeSp, showTones, Modifier, isStill = true)
         }
     }
 }
 
 @Composable
-private fun Teleprompter(part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, showTones: Boolean, modifier: Modifier) {
+private fun Teleprompter(
+    part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, showTones: Boolean, modifier: Modifier, isStill: Boolean = false
+) {
     val scroll = rememberScrollState()
     var layout by remember(part.text) { mutableStateOf<TextLayoutResult?>(null) }
     val toned = remember(part.text, showTones) { TonedText.of(part.text, showTones) }
@@ -395,12 +372,15 @@ private fun Teleprompter(part: VideoPart, state: VideoRecorderState, fontSizeSp:
     Text(
         text = buildAnnotatedString {
             append(toned.text)
-            addStyle(passed, 0, from)
-            addStyle(current, from, until)
-            addTones(toned, toneStyles, from)
+            // Penunjuk kata hanya perkiraan waktu. Di dekat lensa ia justru menarik mata, jadi tidak dipakai
+            if (!isStill) {
+                addStyle(passed, 0, from)
+                addStyle(current, from, until)
+            }
+            addTones(toned, toneStyles, if (isStill) 0 else from)
         },
-        fontSize = (fontSizeSp * 1.25f).sp,
-        lineHeight = (fontSizeSp * 1.75f).sp,
+        fontSize = (fontSizeSp * if (isStill) 1f else 1.25f).sp,
+        lineHeight = (fontSizeSp * if (isStill) 1.35f else 1.75f).sp,
         color = MaterialTheme.colorScheme.onBackground,
         onTextLayout = { layout = it },
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp).verticalScroll(scroll)
