@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 
 private const val INSTAGRAM = "syaiful.amin.id"
+private const val PRIVACY = "https://syaifulamin.com/sekalitake/privasi/"
 
 @Composable
 fun AboutRow() {
@@ -41,6 +43,9 @@ fun AboutRow() {
                 Column {
                     Text("Dibuat oleh", style = MaterialTheme.typography.bodySmall)
                     Text("Syaiful Amin", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+                TextButton(onClick = { runCatching { uriHandler.openUri(PRIVACY) } }, contentPadding = PaddingValues(0.dp)) {
+                    Text("Kebijakan privasi")
                 }
                 Text("Versi ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
             }

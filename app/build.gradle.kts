@@ -43,11 +43,11 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // Kunci unggah Play Store. Tanpa kunci, build tetap jalan dan hasilnya belum bertanda tangan.
+      signingConfig = if (System.getenv("KEYSTORE_PATH") != null) signingConfigs.getByName("release") else null
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
@@ -68,6 +68,12 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// debug = versi GitHub, bisa memperbarui diri sendiri. release = versi Play Store.
+// ID versi Play Store tidak bisa diganti lagi setelah diunggah.
+androidComponents {
+  onVariants(selector().withBuildType("release")) { it.applicationId.set("com.syaifulamin.sekalitake") }
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

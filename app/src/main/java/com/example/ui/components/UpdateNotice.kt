@@ -97,7 +97,7 @@ fun VersionRow(state: UpdateState, onCheck: () -> Unit, onUpdate: () -> Unit) {
                 )
             }
         }
-        TextButton(
+        if (BuildConfig.DEBUG) TextButton(
             onClick = if (release != null) onUpdate else onCheck,
             enabled = !state.isChecking && state.downloadProgress == null,
             modifier = Modifier.heightIn(min = 48.dp)
