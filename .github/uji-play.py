@@ -37,16 +37,20 @@ N=[n for n in nodes() if n[0] or n[1]];print('saat merekam',[n[:2] for n in N])
 sel=[n for n in N if any(w in n[1] for w in('Selesai','Berhenti','Hentikan','Stop','Simpan rekaman'))] or [n for n in N if 'Selesai' in n[0]]
 tapn(sel[0]);time.sleep(3);shot('07_selesai')
 tap('Riwayat');time.sleep(5);shot('08_riwayat');print([n[:2] for n in nodes() if n[0] or n[1]])
+tap('Pembukaan Podcast Harian');time.sleep(3);shot('08b_pemutar');P2=[n[:2] for n in nodes() if n[0] or n[1]];print('pemutar',P2)
+for w in('Equalizer','Atur suara'):
+  if any(w in a+b for a,b in P2):tap(w,exact=False);time.sleep(2);shot('08c_equalizer');key('KEYCODE_BACK');time.sleep(1);break
+key('KEYCODE_BACK');time.sleep(1)
 tap('Video');tap('Buat video');find('Judul')
-f=[n for n in nodes() if n[2]=='android.widget.EditText']
-for n,t in zip(f,('Cara kerja internet','Kamu buka video, lalu HP mengirim permintaan lewat sinyal. Dari menara, permintaanmu lari ke pusat operator. Di sana, datamu lewat sebuah gerbang sebelum keluar ke internet. Semuanya selesai dalam sekejap mata.')):
-  tapn(n);sh('input','text',"'"+t.replace(' ','%s')+"'");time.sleep(1)
-key('KEYCODE_BACK');time.sleep(1);shot('09_buat');tap('Bagi naskah');find('Rekam bagian 1');shot('10_bagian')
-n=sum('Rekam bagian' in x[0]+x[1] for x in nodes());print('jumlah bagian',n)
+shot('09_buat');tap('Bagi naskah');find('Rekam bagian 1');shot('10_bagian')
 tap('Rekam bagian 1');time.sleep(5);shot('11_kamera')
-for i in range(max(n,1)):
-  key('KEYCODE_VOLUME_UP');time.sleep(8);shot(f'12_rekam{i}');key('KEYCODE_VOLUME_UP');time.sleep(4)
+for i in range(4):
+  key('KEYCODE_VOLUME_UP');time.sleep(9);shot(f'12_rekam{i}');key('KEYCODE_VOLUME_UP');time.sleep(4)
 shot('13_akhir');key('KEYCODE_BACK');time.sleep(2);shot('14_proyek');print([x[:2] for x in nodes() if x[0] or x[1]])
 tap('Sedang');tap('Gabungkan jadi satu video');find('Tersimpan di Galeri',exact=False,t=120);shot('15_gabung')
 key('KEYCODE_BACK');time.sleep(1);tap('Riwayat');tap('Video jadi');time.sleep(1);shot('16_video_jadi')
+tap('Pembukaan Podcast Harian',exact=False);time.sleep(3);shot('17_putar_video');key('KEYCODE_BACK');time.sleep(1)
+tap('Studio');tap('Pengaturan teleprompter');time.sleep(1)
+for _ in range(4):sh('input swipe 540 1900 540 700 300')
+time.sleep(1);tap('Terang');key('KEYCODE_BACK');time.sleep(1);shot('18_terang')
 print('SEMUA LANGKAH LULUS')
