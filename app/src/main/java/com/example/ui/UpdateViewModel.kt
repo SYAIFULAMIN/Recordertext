@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.repository.AppRelease
 import com.example.data.repository.AppUpdater
 import kotlinx.coroutines.CancellationException
@@ -29,20 +30,21 @@ data class UpdateState(
     val error: String? = null
 )
 
+/** Hanya bekerja di versi GitHub (debug). Versi Play Store diperbarui oleh Play Store. */
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
     private val updater = AppUpdater(application)
     private val _state = MutableStateFlow(UpdateState())
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
+        if (BuildConfig.DEBUG) viewModelScope.launch {
             withContext(Dispatchers.IO) { updater.clear() }
             check(isManual = false)
         }
     }
 
     fun checkNow() {
-        if (_state.value.isChecking || _state.value.downloadProgress != null) return
+        if (!BuildConfig.DEBUG || _state.value.isChecking || _state.value.downloadProgress != null) return
         viewModelScope.launch { check(isManual = true) }
     }
 
@@ -69,6 +71,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Mengunduh lalu membuka layar instal. Bila sudah diunduh, langsung ke layar instal. */
     fun update() {
+        if (!BuildConfig.DEBUG) return
         val state = _state.value
         val release = state.release ?: return
         if (state.downloadProgress != null) return
