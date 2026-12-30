@@ -31,12 +31,12 @@ time.sleep(1);find('SekaliTake 1.9.1');shot('03_versi')
 assert not any(n[0]=='Periksa update' for n in nodes()),'tombol update masih ada'
 tap('Tentang aplikasi');find('Kebijakan privasi');shot('04_tentang');tap('Tutup');key('KEYCODE_BACK');time.sleep(1)
 # rekam suara
-rec=[n for n in nodes() if 'ekam' in n[1]];print('tombol rekam',rec);shot('05_sebelum')
-if rec:
-  tapn(rec[0]);time.sleep(9);shot('06_merekam')
-  sel=[n for n in nodes() if any(w in n[0]+n[1] for w in('Selesai','Simpan','Berhenti','Hentikan'))];print('selesai',sel)
-  tapn(sel[0] if sel else rec[0]);time.sleep(3);shot('07_selesai')
-tap('Riwayat');time.sleep(1);shot('08_riwayat');print([n[:2] for n in nodes() if n[0] or n[1]])
+tap('Coba Contoh');time.sleep(1);shot('05_contoh')
+tap('Mulai merekam');time.sleep(10);shot('06_merekam')
+N=[n for n in nodes() if n[0] or n[1]];print('saat merekam',[n[:2] for n in N])
+sel=[n for n in N if any(w in n[1] for w in('Selesai','Berhenti','Hentikan','Stop','Simpan rekaman'))] or [n for n in N if 'Selesai' in n[0]]
+tapn(sel[0]);time.sleep(3);shot('07_selesai')
+tap('Riwayat');time.sleep(5);shot('08_riwayat');print([n[:2] for n in nodes() if n[0] or n[1]])
 tap('Video');tap('Buat video');find('Judul')
 f=[n for n in nodes() if n[2]=='android.widget.EditText']
 for n,t in zip(f,('Cara kerja internet','Kamu buka video, lalu HP mengirim permintaan lewat sinyal. Dari menara, permintaanmu lari ke pusat operator. Di sana, datamu lewat sebuah gerbang sebelum keluar ke internet. Semuanya selesai dalam sekejap mata.')):
