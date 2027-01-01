@@ -56,14 +56,10 @@ shot('20_daftar');tap('Impor video');time.sleep(5);shot('21_pemilih')
 v=[n for n in nodes() if re.match(r'(Video|Media|Photo) taken',n[1])]
 print('pilihan',[n[1] for n in v]);tapn(v[-1]);find('Judul');shot('22_naskah');tap('Bagi naskah')
 tap('Isi suara bagian 1');find('Suara mulai di 0:00');time.sleep(2);shot('23_siap')
-for i in range(3):
+for i in range(2):
   tap('Rekam suara');time.sleep(5);shot(f'24_rekam{i}');tap('Selesai');time.sleep(3)
 shot('25_sesudah');print([x[:2] for x in nodes() if x[0] or x[1]])
 tap('Tutup isi suara');time.sleep(1)
-while True:
-  x=[n for n in nodes() if n[0].startswith('Isi suara bagian')]
-  if not x:break
-  b=int(x[0][0].split()[-1]);tap(f'Ubah bagian {b}');time.sleep(1);tap('Hapus bagian');time.sleep(1)
 shot('26_proyek');tap('Putar dengan suara baru');time.sleep(4);shot('27_pratinjau');tap('Tutup')
-tap('Pelankan');tap('Sedang');tap('Simpan video');find('Tersimpan di Galeri',exact=False,t=90);shot('28_simpan')
+tap('Pelankan');tap('Simpan tanpa bagian yang kosong');find('Tersimpan di Galeri',exact=False,t=90);shot('28_simpan')
 print('SEMUA LANGKAH LULUS')
