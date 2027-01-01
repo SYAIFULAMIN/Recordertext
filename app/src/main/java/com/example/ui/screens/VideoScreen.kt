@@ -397,6 +397,12 @@ fun VideoProjectScreen(
                     }
                     if (isDub) SourceVolumeChoice(project.sourceVolume, onSourceVolumeChange)
                     if (parts.isNotEmpty() && nextPart < 0) NoiseChoice(noise, onNoiseChange)
+                    // Video bisa lebih pendek dari naskahnya, jadi tidak semua bagian harus terisi
+                    if (isDub && nextPart >= 0 && parts.any { it.clipPath != null }) {
+                        OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text("Simpan tanpa bagian yang kosong", color = MaterialTheme.colorScheme.onBackground)
+                        }
+                    }
                     if (parts.isNotEmpty()) {
                         Button(
                             onClick = { if (nextPart >= 0) onRecord(nextPart) else onExport() },
