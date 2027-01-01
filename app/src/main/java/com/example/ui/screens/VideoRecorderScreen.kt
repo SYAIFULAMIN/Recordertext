@@ -313,7 +313,7 @@ private fun lensPosition(view: View, isLandscape: Boolean): Float {
 
 /** Juga dipakai tongsis dan remote Bluetooth, karena biasanya mengirim tombol volume. */
 @Composable
-private fun VolumeKeys(isEnabled: Boolean, onPress: (isUp: Boolean) -> Unit) {
+internal fun VolumeKeys(isEnabled: Boolean, onPress: (isUp: Boolean) -> Unit) {
     val view = LocalView.current
     val enabled by rememberUpdatedState(isEnabled)
     val press by rememberUpdatedState(onPress)
@@ -349,7 +349,7 @@ private fun FocusPrompt(
 }
 
 @Composable
-private fun Teleprompter(
+internal fun Teleprompter(
     part: VideoPart, state: VideoRecorderState, fontSizeSp: Int, showTones: Boolean, modifier: Modifier, isStill: Boolean = false
 ) {
     val scroll = rememberScrollState()
@@ -388,7 +388,7 @@ private fun Teleprompter(
 }
 
 @Composable
-private fun PartStrip(parts: List<VideoPart>, state: VideoRecorderState, onSelect: (Int) -> Unit) {
+internal fun PartStrip(parts: List<VideoPart>, state: VideoRecorderState, onSelect: (Int) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         parts.forEachIndexed { index, part ->
             val isSelected = index == state.partIndex
@@ -468,14 +468,14 @@ private fun CameraPreview(
 }
 
 @Composable
-private fun PrimaryButton(text: String, onClick: () -> Unit) {
+internal fun PrimaryButton(text: String, onClick: () -> Unit) {
     Button(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
-private fun SecondaryButton(text: String, onClick: () -> Unit) {
+internal fun SecondaryButton(text: String, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(text, color = MaterialTheme.colorScheme.onBackground)
     }

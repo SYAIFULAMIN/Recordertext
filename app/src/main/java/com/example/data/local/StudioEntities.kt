@@ -44,7 +44,11 @@ data class VideoProjectEntity(
     val title: String,
     val isLandscape: Boolean,
     val partsJson: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Video impor yang diisi suara. Null berarti video direkam dengan kamera. */
+    val sourcePath: String? = null,
+    /** Keras suara asli video impor, 0 sampai 1. */
+    val sourceVolume: Float = 0f
 ) {
     val parts: List<VideoPart> get() = VideoPart.decode(partsJson)
 }

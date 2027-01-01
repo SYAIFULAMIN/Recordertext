@@ -94,6 +94,19 @@ object M4aCodec {
         }
     }
 
+    /** Seluruh suara sekaligus, untuk klip pendek. Mengembalikan sampel dan sample rate. */
+    fun decodeAll(source: File): Pair<ShortArray, Int> {
+        val chunks = ArrayList<ShortArray>()
+        val rate = decode(source, {}, {}) { chunks.add(it) }
+        val samples = ShortArray(chunks.sumOf { it.size })
+        var position = 0
+        for (chunk in chunks) {
+            chunk.copyInto(samples, position)
+            position += chunk.size
+        }
+        return samples to rate
+    }
+
     /** [nextSamples] memberi potongan sampel berikutnya, atau null bila sudah habis. */
     fun encode(
         target: File,

@@ -1,1 +1,1 @@
-Titik fokus mata diperbaiki: naskah satu bagian tampil penuh dan diam di dekat kamera, tidak lagi berganti per frasa.
+Isi suara: impor video yang sudah ada, lalu rekam suaranya sambil membaca naskah. Suara asli video bisa dimatikan, dipelankan, atau dibiarkan.

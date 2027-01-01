@@ -4,13 +4,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
 
-/** Satu bagian naskah dan klipnya. [startMs]..[endMs] adalah isi klip yang dipakai, tanpa jeda di ujungnya. */
+/** Satu bagian naskah dan klipnya. [startMs]..[endMs] adalah isi klip yang dipakai, tanpa jeda di ujungnya.
+ * [atMs] hanya untuk isi suara: waktu di video impor tempat suara ini mulai. */
 data class VideoPart(
     val text: String,
     val targetMs: Long,
     val clipPath: String? = null,
     val startMs: Long = 0L,
-    val endMs: Long = 0L
+    val endMs: Long = 0L,
+    val atMs: Long = 0L
 ) {
     val clipMs: Long get() = endMs - startMs
 
@@ -37,8 +39,24 @@ data class VideoPart(
             return max(2_000L, (ms + 999) / 1000 * 1000)
         }
 
+        /** Isi suara: bagian baru mulai setelah suara terakhir sebelum bagian itu. */
+        fun dubStart(parts: List<VideoPart>, index: Int): Long =
+            if (parts[index].clipPath != null) parts[index].atMs
+            else parts.take(index).filter { it.clipPath != null }.maxOfOrNull { it.atMs + it.clipMs } ?: 0L
+
+        /** Isi suara: bagian lain yang suaranya bertumpuk dengan bagian ini, atau null. Ujung klip memang berisi jeda. */
+        fun overlapping(parts: List<VideoPart>, index: Int): Int? {
+            val part = parts[index]
+            if (part.clipPath == null) return null
+            return parts.indices.firstOrNull { i ->
+                val other = parts[i]
+                i != index && other.clipPath != null &&
+                    minOf(part.atMs + part.clipMs, other.atMs + other.clipMs) - maxOf(part.atMs, other.atMs) > 400
+            }
+        }
+
         fun encode(parts: List<VideoPart>): String = JSONArray(parts.map {
-            JSONObject().put("t", it.text).put("d", it.targetMs).putOpt("c", it.clipPath).put("s", it.startMs).put("e", it.endMs)
+            JSONObject().put("t", it.text).put("d", it.targetMs).putOpt("c", it.clipPath).put("s", it.startMs).put("e", it.endMs).put("a", it.atMs)
         }).toString()
 
         fun decode(json: String): List<VideoPart> {
@@ -46,7 +64,8 @@ data class VideoPart(
             return List(array.length()) { i ->
                 val o = array.getJSONObject(i)
                 VideoPart(
-                    o.getString("t"), o.getLong("d"), if (o.has("c")) o.getString("c") else null, o.getLong("s"), o.getLong("e")
+                    o.getString("t"), o.getLong("d"), if (o.has("c")) o.getString("c") else null, o.getLong("s"), o.getLong("e"),
+                    o.optLong("a")
                 )
             }
         }

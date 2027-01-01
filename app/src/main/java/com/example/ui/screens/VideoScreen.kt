@@ -9,6 +9,9 @@ import com.example.ui.components.ToneEditor
 import com.example.data.model.Tone
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,6 +89,7 @@ import com.example.data.local.VideoProjectEntity
 import com.example.data.model.VideoPart
 import com.example.data.repository.toMediaItem
 import com.example.ui.VideoExportState
+import com.example.ui.VideoImportState
 import kotlin.math.roundToInt
 
 @Composable
@@ -95,23 +99,33 @@ fun VideoListScreen(
     studioScript: String,
     onOpen: (Long) -> Unit,
     onCreate: (title: String, script: String, isLandscape: Boolean) -> Unit,
+    importState: VideoImportState?,
+    onImport: (video: Uri, title: String, script: String) -> Unit,
+    onDismissImportError: () -> Unit,
     onDelete: (VideoProjectEntity) -> Unit
 ) {
     var deleting by remember { mutableStateOf<VideoProjectEntity?>(null) }
     var isCreating by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked = it }
+    val pickVideo = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(modifier = Modifier.fillMaxSize().widthIn(max = 720.dp)) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = stringResource(R.string.nav_video),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f)
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-                if (!projects.isNullOrEmpty()) Button(onClick = { isCreating = true }) { Text("Buat video") }
+                if (!projects.isNullOrEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { isCreating = true }, modifier = Modifier.weight(1f)) { Text("Buat video") }
+                    OutlinedButton(onClick = pickVideo, modifier = Modifier.weight(1f)) {
+                        Text("Impor video", color = MaterialTheme.colorScheme.onBackground)
+                    }
+                }
             }
             if (projects?.isEmpty() == true) {
                 Column(
@@ -132,6 +146,14 @@ fun VideoListScreen(
                         textAlign = TextAlign.Center
                     )
                     Button(onClick = { isCreating = true }) { Text("Buat video") }
+                    Text(
+                        text = "Videonya sudah ada? Impor, lalu isi suaranya sambil membaca naskah.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 20.dp)
+                    )
+                    OutlinedButton(onClick = pickVideo) { Text("Impor video", color = MaterialTheme.colorScheme.onBackground) }
                 }
             } else {
                 LazyColumn(
@@ -156,6 +178,26 @@ fun VideoListScreen(
         }
     }
     deleting?.let { DeleteProjectDialog(it.title, onDismiss = { deleting = null }) { onDelete(it) } }
+    picked?.let { video ->
+        NewVideoDialog(
+            initialTitle = studioTitle,
+            initialScript = studioScript,
+            isImport = true,
+            onDismiss = { picked = null },
+            onCreate = { title, script, _ ->
+                picked = null
+                onImport(video, title, script)
+            }
+        )
+    }
+    importState?.let { state ->
+        AlertDialog(
+            onDismissRequest = { if (state.error != null) onDismissImportError() },
+            title = { Text(if (state.error == null) "Menyalin video…" else "Video belum bisa diimpor") },
+            text = { if (state.error == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else Text(state.error) },
+            confirmButton = { if (state.error != null) TextButton(onClick = onDismissImportError) { Text("Mengerti") } }
+        )
+    }
     if (isCreating) {
         NewVideoDialog(
             initialTitle = studioTitle,
@@ -187,7 +229,7 @@ private fun ProjectCard(project: VideoProjectEntity, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${orientationLabel(project.isLandscape)}, ${parts.count { it.clipPath != null }} dari ${parts.size} bagian direkam",
+                text = "${projectLabel(project)}, ${parts.count { it.clipPath != null }} dari ${parts.size} bagian ${if (project.sourcePath != null) "diisi suara" else "direkam"}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -200,6 +242,7 @@ private fun NewVideoDialog(
     initialTitle: String,
     initialScript: String,
     onDismiss: () -> Unit,
+    isImport: Boolean = false,
     onCreate: (String, String, Boolean) -> Unit
 ) {
     var title by rememberSaveable { mutableStateOf(initialTitle) }
@@ -207,10 +250,10 @@ private fun NewVideoDialog(
     var isLandscape by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Buat video") },
+        title = { Text(if (isImport) "Isi suara video" else "Buat video") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!isImport) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(false, true).forEach { landscape ->
                         FilterChip(
                             selected = isLandscape == landscape,
@@ -254,6 +297,8 @@ fun VideoProjectScreen(
     onEditPart: (index: Int, text: String, targetMs: Long) -> Unit,
     onAddPart: (String) -> Unit,
     onDeletePart: (Int) -> Unit,
+    onPreviewDub: (fromMs: Long) -> Unit,
+    onSourceVolumeChange: (Float) -> Unit,
     noise: NoiseReductionLevel?,
     onNoiseChange: (NoiseReductionLevel?) -> Unit,
     onExport: () -> Unit,
@@ -262,6 +307,7 @@ fun VideoProjectScreen(
     val parts = remember(project.partsJson) { project.parts }
     val nextPart = parts.indexOfFirst { it.clipPath == null }
     val isExporting = export != null && export.uri == null && export.error == null
+    val isDub = project.sourcePath != null
     var isPlaying by remember { mutableStateOf(false) }
     var playFrom by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
@@ -286,7 +332,7 @@ fun VideoProjectScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${orientationLabel(project.isLandscape)}, ${wholeSeconds(parts.sumOf { if (it.clipPath != null) it.clipMs else it.targetMs })}",
+                        text = "${projectLabel(project)}, ${wholeSeconds(parts.sumOf { if (it.clipPath != null) it.clipMs else it.targetMs })}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -302,9 +348,15 @@ fun VideoProjectScreen(
                         part = part,
                         enabled = !isExporting,
                         onClick = { onRecord(index) },
+                        dubNote = if (isDub && part.clipPath != null) {
+                            val other = VideoPart.overlapping(parts, index)
+                            "mulai ${clock(part.atMs)}" + if (other != null) ", bertumpuk dengan bagian ${other + 1}" else ""
+                        } else null,
                         onPlay = {
-                            playFrom = index
-                            isPlaying = true
+                            if (isDub) onPreviewDub(part.atMs) else {
+                                playFrom = index
+                                isPlaying = true
+                            }
                         },
                         onEdit = { editing = index }
                     )
@@ -321,7 +373,7 @@ fun VideoProjectScreen(
             ) {
                 if (isExporting) {
                     Text(
-                        "Menggabungkan… ${(export.progress * 100).toInt()}%. Biarkan aplikasi terbuka.",
+                        "${if (isDub) "Menyimpan" else "Menggabungkan"}… ${(export.progress * 100).toInt()}%. Biarkan aplikasi terbuka.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -335,12 +387,15 @@ fun VideoProjectScreen(
                     ) { export?.uri?.let { SavedVideo(it) } }
                     if (parts.any { it.clipPath != null }) {
                         OutlinedButton(onClick = {
-                            playFrom = null
-                            isPlaying = true
+                            if (isDub) onPreviewDub(0) else {
+                                playFrom = null
+                                isPlaying = true
+                            }
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("Putar berurutan", color = MaterialTheme.colorScheme.onBackground)
+                            Text(if (isDub) "Putar dengan suara baru" else "Putar berurutan", color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
+                    if (isDub) SourceVolumeChoice(project.sourceVolume, onSourceVolumeChange)
                     if (parts.isNotEmpty() && nextPart < 0) NoiseChoice(noise, onNoiseChange)
                     if (parts.isNotEmpty()) {
                         Button(
@@ -349,7 +404,11 @@ fun VideoProjectScreen(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         ) {
                             Text(
-                                if (nextPart >= 0) "Rekam bagian ${nextPart + 1}" else "Gabungkan jadi satu video",
+                                when {
+                                    nextPart >= 0 -> if (isDub) "Isi suara bagian ${nextPart + 1}" else "Rekam bagian ${nextPart + 1}"
+                                    isDub -> "Simpan video"
+                                    else -> "Gabungkan jadi satu video"
+                                },
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
@@ -378,7 +437,7 @@ fun VideoProjectScreen(
 }
 
 @Composable
-private fun PartRow(number: Int, part: VideoPart, enabled: Boolean, onClick: () -> Unit, onPlay: () -> Unit, onEdit: () -> Unit) {
+private fun PartRow(number: Int, part: VideoPart, enabled: Boolean, dubNote: String?, onClick: () -> Unit, onPlay: () -> Unit, onEdit: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -401,7 +460,7 @@ private fun PartRow(number: Int, part: VideoPart, enabled: Boolean, onClick: () 
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (part.clipPath != null) "Sudah direkam, ${wholeSeconds(part.clipMs)}" else "Target ${wholeSeconds(part.targetMs)}",
+                text = if (part.clipPath != null) "${dubNote?.let { "Sudah diisi, $it" } ?: "Sudah direkam"}, ${wholeSeconds(part.clipMs)}" else "Target ${wholeSeconds(part.targetMs)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -577,6 +636,22 @@ private fun DeleteProjectDialog(title: String, onDismiss: () -> Unit, onConfirm:
 )
 
 @Composable
+private fun SourceVolumeChoice(selected: Float, onChange: (Float) -> Unit) {
+    Column {
+        Text(
+            text = "Suara asli video",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0f to "Matikan", 0.2f to "Pelankan", 1f to "Biarkan").forEach { (volume, label) ->
+                FilterChip(selected = volume == selected, onClick = { onChange(volume) }, label = { Text(label) })
+            }
+        }
+    }
+}
+
+@Composable
 private fun NoiseChoice(selected: NoiseReductionLevel?, onChange: (NoiseReductionLevel?) -> Unit) {
     Column {
         Text(
@@ -591,6 +666,9 @@ private fun NoiseChoice(selected: NoiseReductionLevel?, onChange: (NoiseReductio
         }
     }
 }
+
+private fun projectLabel(project: VideoProjectEntity) =
+    if (project.sourcePath != null) "Video impor" else orientationLabel(project.isLandscape)
 
 private fun orientationLabel(isLandscape: Boolean) = if (isLandscape) "Lanskap 16:9" else "Potret 9:16"
 

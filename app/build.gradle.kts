@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.narastudio.vkqrtx"
     minSdk = 24
     targetSdk = 37
-    versionCode = 11
-    versionName = "1.9.1"
+    versionCode = 12
+    versionName = "1.10.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -76,6 +76,7 @@ class AudioRecorderEngine(private val context: Context) {
 
     fun stopAndSave(): File? {
         val file = currentFile
+        currentFile = null // supaya pembatalan berikutnya tidak menghapus rekaman yang sudah disimpan
         if (!isRecordingActive) {
             releaseRecorder()
             return null

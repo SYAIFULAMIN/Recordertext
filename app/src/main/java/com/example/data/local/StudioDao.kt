@@ -54,6 +54,9 @@ interface StudioDao {
     @Query("DELETE FROM video_projects WHERE id = :id")
     suspend fun deleteVideoProject(id: Long)
 
+    @Query("UPDATE video_projects SET sourceVolume = :volume WHERE id = :id")
+    suspend fun setSourceVolume(id: Long, volume: Float)
+
     @Query("SELECT partsJson FROM video_projects WHERE id = :id")
     suspend fun getVideoParts(id: Long): String?
 

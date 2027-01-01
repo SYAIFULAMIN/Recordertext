@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedContent
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -68,6 +69,8 @@ import com.example.ui.UpdateViewModel
 import com.example.ui.VideoPhase
 import com.example.ui.VideoViewModel
 import com.example.ui.components.EqualizerSheet
+import com.example.ui.screens.DubPreviewDialog
+import com.example.ui.screens.DubScreen
 import com.example.ui.screens.HistoryTabs
 import com.example.ui.screens.RecordingsScreen
 import com.example.ui.screens.RetakeScreen
@@ -78,6 +81,7 @@ import com.example.ui.screens.VideoListScreen
 import com.example.ui.screens.VideoProjectScreen
 import com.example.ui.screens.VideoRecorderScreen
 import com.example.ui.theme.NaraStudioTheme
+import java.io.File
 
 private enum class StudioDestination(
     val labelRes: Int,
@@ -127,6 +131,9 @@ fun NaraStudioApp(
     val videoProjects by videoViewModel.projects.collectAsStateWithLifecycle()
     val videoProject by videoViewModel.project.collectAsStateWithLifecycle()
     val videoRecorder by videoViewModel.recorder.collectAsStateWithLifecycle()
+    val videoImport by videoViewModel.import.collectAsStateWithLifecycle()
+    val dubPlayer by videoViewModel.dubPlayer.collectAsStateWithLifecycle()
+    val dubPreview by videoViewModel.preview.collectAsStateWithLifecycle()
     val videoExport by videoViewModel.export.collectAsStateWithLifecycle()
     val retake by editViewModel.retake.collectAsStateWithLifecycle()
     val equalizer by editViewModel.equalizer.collectAsStateWithLifecycle()
@@ -187,7 +194,7 @@ fun NaraStudioApp(
         videoRecorder == null -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         // Layar yang terbalik di tengah rekaman akan memutus kamera
         videoRecorder?.phase != VideoPhase.READY -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        videoProject?.isLandscape == true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        videoProject?.isLandscape == true && videoProject?.sourcePath == null -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
     LaunchedEffect(orientation) { activity?.requestedOrientation = orientation }
@@ -360,6 +367,7 @@ fun NaraStudioApp(
                         StudioDestination.VIDEO -> {
                             val project = videoProject
                             val recorder = videoRecorder
+                            val player = dubPlayer
                             when {
                                 project == null -> VideoListScreen(
                                     projects = videoProjects,
@@ -367,7 +375,23 @@ fun NaraStudioApp(
                                     studioScript = settings.activeScriptText,
                                     onOpen = videoViewModel::openProject,
                                     onCreate = videoViewModel::createProject,
+                                    importState = videoImport,
+                                    onImport = videoViewModel::importVideo,
+                                    onDismissImportError = videoViewModel::dismissImportError,
                                     onDelete = videoViewModel::deleteProject
+                                )
+                                recorder != null && player != null -> DubScreen(
+                                    project = project,
+                                    state = recorder,
+                                    player = player,
+                                    fontSizeSp = settings.fontSizeSp,
+                                    showTones = settings.toneMarksEnabled,
+                                    onClose = videoViewModel::closeRecorder,
+                                    onSelectPart = videoViewModel::selectPart,
+                                    onStart = videoViewModel::startDub,
+                                    onFinish = videoViewModel::finishDub,
+                                    onDiscard = videoViewModel::discardDub,
+                                    onPreview = videoViewModel::openPreview
                                 )
                                 recorder != null -> VideoRecorderScreen(
                                     project = project,
@@ -395,11 +419,18 @@ fun NaraStudioApp(
                                     onEditPart = videoViewModel::editPart,
                                     onAddPart = videoViewModel::addPart,
                                     onDeletePart = videoViewModel::deletePart,
+                                    onPreviewDub = videoViewModel::openPreview,
+                                    onSourceVolumeChange = videoViewModel::setSourceVolume,
                                     noise = settings.videoNoise,
                                     onNoiseChange = videoViewModel::setVideoNoise,
                                     onExport = videoViewModel::exportProject,
                                     onCancelExport = videoViewModel::cancelExport
                                 )
+                            }
+                            val preview = dubPreview
+                            val source = project?.sourcePath
+                            if (preview != null && project != null && source != null) {
+                                DubPreviewDialog(Uri.fromFile(File(source)), project.sourceVolume, preview, videoViewModel::closePreview)
                             }
                         }
 

@@ -10,6 +10,8 @@ import androidx.annotation.OptIn
 import androidx.core.content.FileProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
@@ -57,11 +59,43 @@ class VideoExporter(private val context: Context) {
             val reducer = noise?.let { level -> noiseProfile(File(part.clipPath!!))?.let { NoiseAudioProcessor(it, level) } }
             EditedMediaItem.Builder(part.toMediaItem()).setEffects(Effects(listOfNotNull(reducer), emptyList())).build()
         }
+        val (width, height) = if (isLandscape) 1920 to 1080 else 1080 to 1920
+        val frame = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        val sequence = EditedMediaItemSequence.Builder(items).build()
+        return run(Composition.Builder(sequence).setEffects(Effects(emptyList(), listOf(frame))).build(), title, MimeTypes.VIDEO_H264, onProgress)
+    }
+
+    /** Memasang [voice] ke video impor. Gambarnya disalin apa adanya, jadi cepat dan mutunya tidak turun. */
+    suspend fun exportDub(source: File, voice: File, sourceVolume: Float, title: String, onProgress: (Float) -> Unit): Uri {
+        fun composition(copyVideo: Boolean): Composition {
+            val quieter = if (sourceVolume < 1f) ChannelMixingAudioProcessor().apply {
+                for (n in 1..8) putChannelMixingMatrix(
+                    ChannelMixingMatrix(n, n, FloatArray(n * n) { if (it / n == it % n) sourceVolume else 0f })
+                )
+            } else null
+            val video = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source)))
+                .setRemoveAudio(sourceVolume == 0f)
+                .setEffects(Effects(listOfNotNull(quieter), emptyList()))
+                .build()
+            val speech = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(voice))).build()
+            return Composition.Builder(listOf(video, speech).map { EditedMediaItemSequence.Builder(listOf(it)).build() })
+                .setTransmuxVideo(copyVideo)
+                .build()
+        }
+        return try {
+            run(composition(copyVideo = true), title, null, onProgress)
+        } catch (e: IOException) {
+            // Sebagian format kamera tidak bisa disalin langsung ke MP4, jadi gambarnya dibuat ulang
+            run(composition(copyVideo = false), title, MimeTypes.VIDEO_H264, onProgress)
+        }
+    }
+
+    private suspend fun run(composition: Composition, title: String, videoMime: String?, onProgress: (Float) -> Unit): Uri {
         val folder = File(context.cacheDir, "video").apply { mkdirs() }
         val output = File(folder, "SekaliTake_${System.currentTimeMillis()}.mp4")
         val finished = CompletableDeferred<Unit>()
         val transformer = Transformer.Builder(context)
-            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .apply { if (videoMime != null) setVideoMimeType(videoMime) }
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -75,14 +109,8 @@ class VideoExporter(private val context: Context) {
                 }
             })
             .build()
-        val (width, height) = if (isLandscape) 1920 to 1080 else 1080 to 1920
-        val frame = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-        val sequence = EditedMediaItemSequence.Builder(items).build()
         try {
-            transformer.start(
-                Composition.Builder(sequence).setEffects(Effects(emptyList(), listOf(frame))).build(),
-                output.path
-            )
+            transformer.start(composition, output.path)
             val progress = ProgressHolder()
             while (!finished.isCompleted) {
                 if (transformer.getProgress(progress) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(progress.progress / 100f)
