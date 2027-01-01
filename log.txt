@@ -1,0 +1,36 @@
+[('SekaliTake', ''), ('', 'Tempel Teks'), ('', 'Edit Naskah'), ('', 'Pengaturan teleprompter'), ('', 'Ilustrasi mikrofon studio rekaman'), ('Tempel Naskah Narator Anda', ''), ('Tempel teks dari clipboard atau tulis naskah baru. SekaliTake akan memecah kalimat dan mengatur tempo agar bacaan Anda pas dengan durasi rekaman.', ''), ('Tempel Teks', ''), ('Tulis Manual', ''), ('Coba Contoh', ''), ('00:00.0', ''), ('', 'Simpan Naskah'), ('', 'Mulai merekam'), ('', 'Pengaturan teleprompter'), ('Studio', ''), ('Riwayat', ''), ('Video', ''), ('Naskah', '')]
+ketuk Pengaturan teleprompter
+ketuk Tentang aplikasi
+ketuk Tutup
+ketuk Coba Contoh
+ketuk Mulai merekam
+saat merekam [('Merekam', ''), ('Pembukaan Podcast Harian', ''), ('84 kata • Est. 00:41', ''), ('Sinkron Otomatis', ''), ('135 KPM', ''), ('Pernahkah kamu merasa ide terbaik justru muncul saat suasana sedang hening?↗︎', ''), ('00:09 → 00:15', ''), ('Baca sekarang, 3 dari 9', ''), ('Hari ini kita akan membahas tiga langkah sederhana agar suara narasi terdengar lebih tenang,‖', ''), ('00:15 → 00:19', ''), ('#4', ''), ('jelas,‖ dan pas dengan ritme video.↘︎', ''), ('00:19 → 00:22', ''), ('#5', ''), ('Pertama,‖ atur kecepatan baca sesuai karakter kontenmu.↘︎', ''), ('00:12.5', ''), ('Target 00:41', ''), ('', 'Batalkan rekaman'), ('', 'Jeda rekaman'), ('Jeda', ''), ('', 'Hentikan dan simpan rekaman'), ('Simpan', '')]
+ketuk Riwayat
+[('Riwayat', ''), ('1 rekaman suara', ''), ('Rekaman suara', ''), ('Video jadi', ''), ('Pembukaan Podcast Harian', ''), ('1 Jan 2027, 10.05', ''), ('00:14', ''), ('Selamat datang kembali di ruang cerita sore ini. Pernahkah kamu merasa ide terbaik justru muncul saat suasana sedang hening?  Hari ini kita akan membahas tiga langkah sederhana agar suara narasi terdengar lebih tenang, jelas, dan pas dengan ritme video.  Pertama, atur kecepatan baca sesuai karakter kontenmu. Jangan terburu-buru di awal kalimat. Kedua, beri jeda napas singkat di setiap tanda koma dan pergantian paragraf.  Terakhir, ikuti penanda waktu di layar agar durasi rekamanmu sinkron dari pembukaan hingga penutup. Terima kasih sudah mendengarkan, dan selamat berkarya!', ''), ('84 kata • 135 KPM', ''), ('', 'Bagikan Audio'), ('', 'Ubah judul'), ('', 'Hapus'), ('Studio', ''), ('Riwayat', ''), ('Video', ''), ('Naskah', '')]
+ketuk Pembukaan Podcast Harian
+pemutar [('', 'Kembali'), ('Pembukaan Podcast Harian', ''), ('', 'Salin Transkrip Waktu'), ('', 'Bagikan Audio'), ('', 'Ubah judul'), ('', 'Hapus'), ('Rekam ulang', ''), ('Hilangkan noise', ''), ('Equalizer', ''), ('Ketuk kalimat mana saja untuk melompat ke momen audio tersebut', ''), ('00:00 – 00:03', ''), ('Selamat datang kembali di ruang cerita sore ini.', ''), ('00:03 – 00:09', ''), ('Pernahkah kamu merasa ide terbaik justru muncul saat suasana sedang hening?', ''), ('00:09 – 00:14', ''), ('Hari ini kita akan membahas tiga langkah sederhana agar suara narasi terdengar lebih tenang,', ''), ('00:06.5', ''), ('00:13', ''), ('1.0x', ''), ('', 'Mundur 5 detik'), ('', 'Jeda pemutaran'), ('', 'Maju 5 detik'), ('Studio', ''), ('Riwayat', ''), ('Video', ''), ('Naskah', '')]
+ketuk Equalizer
+ketuk Video
+ketuk Buat video
+ketuk Bagi naskah
+ketuk Rekam bagian 1
+[('', 'Kembali'), ('Pembukaan Podcast Harian', ''), ('Potret 9:16, 30 detik', ''), ('', 'Hapus proyek video'), ('1', ''), ('Selamat datang kembali di ruang cerita sore ini.\nPernahkah kamu merasa ide terbaik justru muncul saat suasana sedang hening?', ''), ('Sudah direkam, 8 detik', ''), ('', 'Putar bagian 1'), ('', 'Ubah bagian 1'), ('2', ''), ('Hari ini kita akan membahas tiga langkah sederhana agar suara narasi terdengar lebih tenang, jelas, dan pas dengan ritme video.', ''), ('Sudah direkam, 8 detik', ''), ('', 'Putar bagian 2'), ('', 'Ubah bagian 2'), ('3', ''), ('Pertama, atur kecepatan baca sesuai karakter kontenmu. Jangan terburu-buru di awal kalimat.\nKedua, beri jeda napas singkat di setiap tanda koma dan pergantian paragraf.', ''), ('Sudah direkam, 8 detik', ''), ('', 'Putar bagian 3'), ('', 'Ubah bagian 3'), ('4', ''), ('Terakhir, ikuti penanda waktu di layar agar durasi rekamanmu sinkron dari pembukaan hingga penutup.\nTerima kasih sudah mendengarkan, dan selamat berkarya!', ''), ('Sudah direkam, 7 detik', ''), ('', 'Putar bagian 4'), ('', 'Ubah bagian 4'), ('Tambah bagian', ''), ('Putar berurutan', ''), ('Redam noise: mati, suara apa adanya', ''), ('Mati', ''), ('Ringan', ''), ('Sedang', ''), ('Kuat', ''), ('Gabungkan jadi satu video', ''), ('Studio', ''), ('Riwayat', ''), ('Video', ''), ('Naskah', '')]
+ketuk Sedang
+ketuk Gabungkan jadi satu video
+ketuk Riwayat
+ketuk Video jadi
+ketuk Pembukaan Podcast Harian
+ketuk Video
+ketuk Impor video
+pilihan ['Video taken on Jan 1, 2027, 10:08:17\u202fAM with duration 00:30', 'Video taken on Jan 1, 2027, 9:57:43\u202fAM with duration 00:12']
+ketuk Bagi naskah
+ketuk Isi suara bagian 1
+ketuk Rekam suara
+ketuk Selesai
+[('', 'Tutup isi suara'), ('Bagian 2 dari 4', ''), ('Suara mulai di 0:08', ''), ('', 'Lihat video'), ('', 'Posisi video'), ('0:08 / 0:12', ''), ('Hari ini kita akan membahas tiga langkah sederhana agar suara narasi terdengar lebih tenang,‖ jelas,‖ dan pas dengan ritme video.↘︎', ''), ('Rekam suara', ''), ('Bagian 1', ''), ('Terekam', ''), ('Bagian 2', ''), ('10 detik', ''), ('Bagian 3', ''), ('13 detik', ''), ('Bagian 4', ''), ('11 detik', '')]
+ketuk Tutup isi suara
+ketuk Putar dengan suara baru
+ketuk Tutup
+ketuk Pelankan
+ketuk Simpan tanpa bagian yang kosong
+SEMUA LANGKAH LULUS
