@@ -1,0 +1,37 @@
+name: Uji di emulator
+on:
+  push:
+    branches: [uji-isi-suara]
+permissions:
+  contents: write
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21'}
+      - uses: gradle/actions/setup-gradle@v5
+      - run: |
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMG="system-images;android-34;google_apis;x86_64"
+          (yes || true) | sdkmanager "emulator" "platform-tools" "$IMG" > /dev/null
+          echo no | avdmanager create avd -n uji -k "$IMG"
+          nohup emulator -avd uji -no-window -no-boot-anim -gpu swiftshader_indirect -camera-front emulated -camera-back emulated -skin 1080x2400 > emu.log 2>&1 &
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat emu.log; exit 1; }
+          adb shell wm density 480
+          HASIL=0
+          bash gradlew :app:connectedDebugAndroidTest || HASIL=1
+          mkdir -p foto; for f in $(adb shell ls /data/local/tmp | tr -d '\r' | grep nara_); do adb pull /data/local/tmp/$f foto/ > /dev/null; done
+          { echo "HASIL=$HASIL"; adb logcat -d | grep "HASIL " | cut -c1-900; grep -rhoE "(<testsuite |<testcase |<failure|Exception|Error:).{0,500}" app/build/outputs/androidTest-results --include=*.xml | head -80; adb logcat -d -b crash | tail -80; } > foto/log.txt
+          exit $HASIL
+      - if: always()
+        run: |
+          mkdir -p foto; cd foto && git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm hasil
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/uji-hasil
